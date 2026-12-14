@@ -44,12 +44,12 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 | **`[5/6]` OpenAI 边缘网关** | 实测 `chatgpt.com/cdn-cgi/trace` 与 `auth.openai.com` 连通性及路由一致性 | 代理分流规则不一致导致发码失败，或 IP 被 Cloudflare WAF 拦截（403） |
 | **`[6/6]` 系统时钟偏移** | 对比本机与 OpenAI 服务端 UTC 时间差（阈值 ≤ 30 秒） | OAuth `state` / JWT 校验失败，验证通过后仍无法写入登录态 |
 
-**结果判读与界面停留说明：**
+**结果判读与交互停留说明：**
 
-* **`[PASS]`**：符合低风控稳定基线。
-* **`[WARN]`**：基础连通正常，但存在风控或掉线隐患（如机房 IP、分流告警、系统代理未同步），**建议先优化再发验证码**。
-* **`[FAIL]`**：存在阻断项（受限地区、网络不通或时钟偏移过大），**请先修复再尝试 `codex login`**。
-* **界面自动保持**：交互式运行结束后，脚本会自动保持诊断结果界面（按 `Enter` 键退出），防止窗口一闪而过，方便逐项对照或截图反馈；用于自动化流水线时可附加 `--no-pause` / `-NoPause` 跳过停留。
+* **`[通过]`**：符合低风控稳定基线。
+* **`[警告]`**：基础连通正常，但存在风控或掉线隐患（如机房 IP、跨国路由分流、系统代理未同步），脚本会在文末自动生成 **`[针对性优化方案]`**，**建议先优化再发验证码**。
+* **`[失败]`**：存在阻断项（受限地区、网络不通或时钟偏移过大），**请先按优化方案修复再尝试 `codex login`**。
+* **界面自动保持与一键跳转**：标准模式运行结束后会自动保持结果界面，并提供交互菜单支持输入序号一键打开配套文档或核验入口（按 `Enter` 退出）；添加 `--redact` / `-Redact` 会自动隐藏真实 IP 与外部扩展链接（适合截图、录屏或提交 Issue）；自动化调用可加 `--no-pause` / `-NoPause` 跳过停留。
 
 ### macOS / Linux / WSL2
 
@@ -57,10 +57,10 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 # 赋予执行权限（首次运行）
 chmod +x scripts/check_env.sh
 
-# 正常排查模式（运行结束后自动保持界面，按回车退出）
+# 标准中文排查模式（输出针对性优化方案 + 保持界面与快捷跳转）
 ./scripts/check_env.sh
 
-# 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP）
+# 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP 与外部扩展链接）
 ./scripts/check_env.sh --redact
 
 # 自动化/无停留模式
@@ -70,17 +70,17 @@ chmod +x scripts/check_env.sh
 ### Windows（PowerShell 5.1 / PowerShell 7+）
 
 ```powershell
-# 正常排查模式（自动检测 Windows 系统代理与终端代理分流，结束后保持界面）
+# 标准中文排查模式（自动检测 Windows 系统代理与路由分流，输出优化方案并保持界面）
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1
 
-# 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP 与代理凭据）
+# 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP、代理凭据与外部扩展链接）
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact
 
 # 自动化/无停留模式
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact -NoPause
 ```
 
-> 也可以直接前往右侧 **[Releases](https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases)** 页面下载独立脚本文件，无需安装 Git。Windows 下载 `check_env.ps1` 后，右键「使用 PowerShell 运行」同样会自动保持结果界面，按回车关闭。
+> 也可以直接前往右侧 **[Releases](https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases)** 页面下载独立脚本文件，无需安装 Git。Windows 下载 `check_env.ps1` 后，右键选择 **「使用 PowerShell 运行」**（首次如弹出“执行策略更改”提示，输入 `Y` 回车即可，仅对当前窗口临时生效），自检完毕会自动保持界面并支持一键跳转。
 
 <details>
 <summary><b>手动分步排查命令（若不方便运行脚本）</b></summary>

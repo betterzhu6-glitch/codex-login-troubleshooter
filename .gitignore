@@ -1,0 +1,12 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local credentials & env files (never commit!)
+.env
+.env.*
+auth.json
+auth.json.bak
+*.log
+*.tmp

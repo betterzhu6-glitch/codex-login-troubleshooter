@@ -1,0 +1,4 @@
+# Ensure shell scripts always use LF line endings across macOS / Linux / WSL2 / Windows
+* text=auto eol=lf
+*.sh text eol=lf
+*.svg text eol=lf

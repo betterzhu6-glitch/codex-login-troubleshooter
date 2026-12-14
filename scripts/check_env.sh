@@ -47,7 +47,7 @@ fi
 print_banner() {
   printf '%s%s' "$C_CYAN" "$C_BOLD"
   echo "======================================================================"
-  echo "   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0)"
+  echo "   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0.0)"
   echo "======================================================================"
   printf '%s' "$C_RESET"
   printf '%sOS: %s | Host Time (UTC): %s | Redact Mode: %s%s\n\n' \

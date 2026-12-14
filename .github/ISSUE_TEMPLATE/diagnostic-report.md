@@ -19,7 +19,7 @@ labels: troubleshooting
 
 ### 3. 脱敏自检输出
 
-请运行 `./scripts/check_env.sh --redact` 并粘贴输出结果：
+请运行脱敏自检脚本并粘贴输出结果（macOS / Linux / WSL2 执行 `./scripts/check_env.sh --redact`，Windows PowerShell 执行 `.\scripts\check_env.ps1 -Redact`）：
 
 ```text
 （粘贴脱敏后的诊断输出）

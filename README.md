@@ -26,7 +26,9 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 
 ## 2. 一键环境自检（Pre-Flight Diagnostics）
 
-在尝试重新验证或更换手机号之前，建议先在终端运行本仓库内置的零依赖自检脚本（兼容 macOS / Linux / WSL2），自动完成 **CLI 状态、代理回环白名单、IPv4/ASN 风险、IPv6 泄漏、Cloudflare 边缘路由一致性、系统时钟偏移** 6 项诊断：
+在尝试重新验证或更换手机号之前，建议先在终端运行本仓库内置的零依赖自检脚本（全平台支持 **macOS / Linux / WSL2 / Windows PowerShell**），自动完成 **CLI 状态、代理与回环白名单、IPv4/ASN 风险、IPv6 泄漏、Cloudflare 边缘路由一致性、系统时钟偏移** 6 项诊断：
+
+### macOS / Linux / WSL2
 
 ```bash
 # 赋予执行权限（首次运行）
@@ -38,6 +40,18 @@ chmod +x scripts/check_env.sh
 # 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP）
 ./scripts/check_env.sh --redact
 ```
+
+### Windows（PowerShell 5.1 / PowerShell 7+）
+
+```powershell
+# 正常排查模式（自动检测 Windows 系统代理与终端代理分流）
+powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1
+
+# 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP 与代理凭据）
+powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact
+```
+
+> 也可以直接前往右侧 **[Releases](https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases)** 页面下载独立脚本文件，无需安装 Git。
 
 <details>
 <summary><b>手动分步排查命令（若不方便运行脚本）</b></summary>
@@ -74,8 +88,12 @@ ls -la ~/.codex/ 2>/dev/null || echo "No ~/.codex directory found"
 
 1. **清理本地残留凭证**：
    ```bash
-   # 备份并移除旧的 OAuth 缓存，强制重新发起干净的 PKCE 流程
+   # macOS / Linux / WSL2：备份并移除旧的 OAuth 缓存，强制重新发起干净的 PKCE 流程
    mv ~/.codex/auth.json ~/.codex/auth.json.bak 2>/dev/null
+   ```
+   ```powershell
+   # Windows PowerShell
+   if (Test-Path "$HOME\.codex\auth.json") { Move-Item "$HOME\.codex\auth.json" "$HOME\.codex\auth.json.bak" -Force }
    ```
 
 2. **统一路由出口**：关闭浏览器 WebRTC 泄漏，确保系统代理处于全局或 TUN 模式，避免“终端走直连、浏览器走代理”的分裂状态。
@@ -104,6 +122,12 @@ ls -la ~/.codex/ 2>/dev/null || echo "No ~/.codex directory found"
 export OPENAI_API_KEY="sk-your-api-key-here"
 # 如使用自定义兼容网关，取消下方注释并填入对应 Endpoint
 # export OPENAI_BASE_URL="https://your-endpoint/v1"
+```
+
+```powershell
+# Windows PowerShell（当前会话生效；如需持久化可用 [Environment]::SetEnvironmentVariable）
+$env:OPENAI_API_KEY = "sk-your-api-key-here"
+# $env:OPENAI_BASE_URL = "https://your-endpoint/v1"
 ```
 
 或在 `~/.codex/config.toml` 中持久化配置（具体字段以当前 Codex CLI 版本为准）：
@@ -156,4 +180,4 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 
 ## Contributing & Feedback
 
-如果你在特定系统环境（如 WSL2 / 远程 SSH / Docker 容器）下遇到新的登录回调报错，欢迎先运行 `./scripts/check_env.sh --redact`，将脱敏后的终端输出提交至 Issues，共同完善本排查手册。
+如果你在特定系统环境（如 Windows / WSL2 / 远程 SSH / Docker 容器）下遇到新的登录回调报错，欢迎先运行脱敏自检脚本（`./scripts/check_env.sh --redact` 或 `.\scripts\check_env.ps1 -Redact`），将脱敏后的终端输出提交至 Issues，共同完善本排查手册。

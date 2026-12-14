@@ -1,14 +1,21 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Codex CLI Login & Network Environment Pre-Flight Diagnostic Tool
 # Platform : Windows PowerShell 5.1 / PowerShell 7+
-# Usage    : .\scripts\check_env.ps1 [-Redact] [-Help]
-#            -Redact, -r : Mask outbound IP octets (safe for screenshots/videos)
+# Purpose  : Verify a clean, stable network & runtime environment before
+#            'codex login' so SMS verification succeeds on the first try and
+#            subsequent Codex CLI usage stays stable.
+# Usage    : .\scripts\check_env.ps1 [-Redact] [-NoPause] [-Help]
+#            -Redact,  -r : Mask outbound IP octets (safe for screenshots/videos)
+#            -NoPause, -n : Exit immediately without waiting for Enter key
 # ==============================================================================
 
 [CmdletBinding()]
 param(
     [Alias('r')]
     [switch]$Redact,
+
+    [Alias('n')]
+    [switch]$NoPause,
 
     [Alias('h')]
     [switch]$Help
@@ -18,8 +25,13 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'SilentlyContinue'
 
 if ($Help) {
-    Write-Host 'Usage: .\scripts\check_env.ps1 [-Redact]'
-    Write-Host '  -Redact, -r   Mask outbound IP address for safe sharing/recording'
+    Write-Host 'Usage: .\scripts\check_env.ps1 [-Redact] [-NoPause]'
+    Write-Host '  -Redact,  -r   Mask outbound IP address for safe sharing/recording'
+    Write-Host '  -NoPause, -n   Do not pause at the end (useful for scripts/CI)'
+    Write-Host ''
+    Write-Host 'Purpose:'
+    Write-Host '  Pre-flight check before codex login & SMS verification to reduce'
+    Write-Host '  risk-control failures, silent SMS drops, and session instability.'
     exit 0
 }
 
@@ -58,10 +70,15 @@ function Write-Banner {
     $osVer = [System.Environment]::OSVersion.VersionString
     $psVer = $PSVersionTable.PSVersion.ToString()
     Write-ColorLine '======================================================================' -Color Cyan
-    Write-ColorLine '   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0.0)' -Color Cyan
+    Write-ColorLine '   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0.1)' -Color Cyan
     Write-ColorLine '======================================================================' -Color Cyan
     Write-ColorLine ("OS: {0} | PS: {1} | UTC: {2} | Redact: {3}" -f $osVer, $psVer, $utcNow, ([bool]$Redact)) -Color DarkGray
     Write-Host ''
+    Write-ColorLine '[自检说明 / Why Pre-Flight Check]' -Color Cyan
+    Write-Host '  目的：在执行 codex login 及手机短信验证前，先确认网络与本地环境稳定，'
+    Write-Host '        避免因 IP 风控、代理分流、IPv6 泄漏或时钟偏差导致收不到码或反复验证，'
+    Write-Host '        确保【短信验证一次成功】并保障【后续长期稳定使用 Codex CLI】。'
+    Write-ColorLine '  判读：[PASS] 符合低风控基线 | [WARN] 可用但易触发风控/丢码 | [FAIL] 需先修复再登录' -Color DarkGray
 }
 
 function Write-Section {
@@ -100,6 +117,24 @@ function Write-Info {
     Write-Host -NoNewline '  '
     Write-ColorLine '[INFO]' -Color DarkGray -NoNewline
     Write-Host (" {0}" -f $Message)
+}
+
+function Wait-BeforeExit {
+    if ($NoPause) { return }
+    if (-not [Environment]::UserInteractive) { return }
+    try {
+        if ([Console]::IsInputRedirected) { return }
+    } catch {
+        # Some hosts (e.g. PowerShell ISE) may throw on Console.IsInputRedirected
+    }
+    Write-Host ''
+    Write-ColorLine '自检已完成，当前结果界面已保持（方便截图或对照排查）。' -Color DarkGray
+    Write-ColorLine '按 Enter 键关闭窗口... (脚本自动化调用可加 -NoPause 跳过停留)' -Color Cyan
+    try {
+        $null = Read-Host
+    } catch {
+        # Ignore host read errors
+    }
 }
 
 function Mask-IpAddress {
@@ -176,7 +211,7 @@ function Invoke-HttpProbe {
         $req.Timeout = $TimeoutSec * 1000
         $req.ReadWriteTimeout = $TimeoutSec * 1000
         $req.AllowAutoRedirect = $false
-        $req.UserAgent = 'codex-login-troubleshooter/1.0'
+        $req.UserAgent = 'codex-login-troubleshooter/1.0.1'
 
         if (-not [string]::IsNullOrWhiteSpace($ProxyUri)) {
             $parsedProxy = [Uri]$ProxyUri
@@ -486,7 +521,7 @@ if ([string]::IsNullOrWhiteSpace($serverDate)) {
 }
 
 # ==============================================================================
-# Diagnostic Summary
+# Diagnostic Summary & Next Steps
 # ==============================================================================
 Write-Host ''
 Write-ColorLine '======================================================================' -Color Cyan
@@ -498,16 +533,23 @@ Write-Host -NoNewline ' | '
 Write-ColorLine ("{0} FAIL" -f $script:FailCount) -Color Red
 Write-ColorLine '======================================================================' -Color Cyan
 
+$exitCode = 0
 if ($script:FailCount -gt 0) {
-    Write-ColorLine 'Action Required: ' -Color Red -NoNewline
-    Write-Host "Resolve [FAIL] items first before retrying 'codex login'."
-    exit 2
+    Write-ColorLine '[行动建议] ' -Color Red -NoNewline
+    Write-Host '存在阻断项，请先修复上方 [FAIL] 项再执行 codex login 或发送短信验证码，'
+    Write-Host '           否则极易触发 403、静默收不到短信或浪费验证次数。'
+    $exitCode = 2
 } elseif ($script:WarnCount -gt 0) {
-    Write-ColorLine 'Advisory: ' -Color Yellow -NoNewline
-    Write-Host 'Environment works, but [WARN] items may trigger phone verification.'
-    exit 0
+    Write-ColorLine '[行动建议] ' -Color Yellow -NoNewline
+    Write-Host '当前网络已连通，但存在 [WARN] 风险项（如机房 IP、路由分流、系统代理未同步'
+    Write-Host '           或残留 auth.json）。建议先按提示优化，以提高短信验证一次通过率并减少后续掉线。'
+    $exitCode = 0
 } else {
-    Write-ColorLine 'All Clear: ' -Color Green -NoNewline
-    Write-Host 'Environment meets low-risk baseline for Codex CLI auth.'
-    exit 0
+    Write-ColorLine '[行动建议] ' -Color Green -NoNewline
+    Write-Host '环境已达到低风控稳定基线，可放心执行 codex login 完成短信验证并稳定使用 Codex。'
+    $exitCode = 0
 }
+Write-ColorLine '排查手册：https://github.com/betterzhu6-glitch/codex-login-troubleshooter' -Color DarkGray
+
+Wait-BeforeExit
+exit $exitCode

@@ -26,7 +26,30 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 
 ## 2. 一键环境自检（Pre-Flight Diagnostics）
 
-在尝试重新验证或更换手机号之前，建议先在终端运行本仓库内置的零依赖自检脚本（全平台支持 **macOS / Linux / WSL2 / Windows PowerShell**），自动完成 **CLI 状态、代理与回环白名单、IPv4/ASN 风险、IPv6 泄漏、Cloudflare 边缘路由一致性、系统时钟偏移** 6 项诊断：
+### 自检说明：为什么要先做环境自检？
+
+很多人在 `codex login` 跳手机验证时反复失败（收不到短信、提示号段不支持、刚过验证又掉线），根因往往不是号码本身，而是**当前网络和本地环境处于高风控或路由分裂状态**。
+
+在正式登录或发起手机短信验证前，先跑一遍本仓库内置的零依赖自检脚本，核心目的有两点：
+
+1. **确保短信验证尽量一次成功**：提前排查受限地区、高危机房 ASN、路由分流和时钟偏移，避免触发风控静默丢码、反复重试导致风控升级或浪费验证机会。
+2. **保障后续长期稳定使用 Codex**：提前对齐浏览器与终端的出口路由、配置 `localhost` 回环白名单并清理失效 `auth.json` 缓存，减少后续编码过程中频繁掉线或触发二次校验。
+
+| 检测项 | 检测内容 | 异常时的典型后果 |
+| :--- | :--- | :--- |
+| **`[1/6]` CLI 与本地配置** | 检测 `codex` 可执行文件及 `~/.codex/auth.json` 缓存 | 旧会话残留导致 OAuth 登录死循环 |
+| **`[2/6]` 代理与环境变量** | 检查终端代理、`NO_PROXY` 回环白名单、Windows 系统代理（WinINET） | 浏览器登录成功但终端回调 `Connection Refused`，或终端绕过代理直连 |
+| **`[3/6]` 出口 IPv4 与 ASN** | 检测出口国家/地区、运营商 ASN 是否属于受限区或高密度机房段 | 触发 `403`、强制手机验证或短信被风控网关静默拦截 |
+| **`[4/6]` IPv6 双栈泄漏** | 探测是否存在未走代理的直连 IPv6 出口 | IPv4/IPv6 归属地冲突，引发地区异常漂移 |
+| **`[5/6]` OpenAI 边缘网关** | 实测 `chatgpt.com/cdn-cgi/trace` 与 `auth.openai.com` 连通性及路由一致性 | 代理分流规则不一致导致发码失败，或 IP 被 Cloudflare WAF 拦截（403） |
+| **`[6/6]` 系统时钟偏移** | 对比本机与 OpenAI 服务端 UTC 时间差（阈值 ≤ 30 秒） | OAuth `state` / JWT 校验失败，验证通过后仍无法写入登录态 |
+
+**结果判读与界面停留说明：**
+
+* **`[PASS]`**：符合低风控稳定基线。
+* **`[WARN]`**：基础连通正常，但存在风控或掉线隐患（如机房 IP、分流告警、系统代理未同步），**建议先优化再发验证码**。
+* **`[FAIL]`**：存在阻断项（受限地区、网络不通或时钟偏移过大），**请先修复再尝试 `codex login`**。
+* **界面自动保持**：交互式运行结束后，脚本会自动保持诊断结果界面（按 `Enter` 键退出），防止窗口一闪而过，方便逐项对照或截图反馈；用于自动化流水线时可附加 `--no-pause` / `-NoPause` 跳过停留。
 
 ### macOS / Linux / WSL2
 
@@ -34,24 +57,30 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 # 赋予执行权限（首次运行）
 chmod +x scripts/check_env.sh
 
-# 正常排查模式
+# 正常排查模式（运行结束后自动保持界面，按回车退出）
 ./scripts/check_env.sh
 
 # 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP）
 ./scripts/check_env.sh --redact
+
+# 自动化/无停留模式
+./scripts/check_env.sh --redact --no-pause
 ```
 
 ### Windows（PowerShell 5.1 / PowerShell 7+）
 
 ```powershell
-# 正常排查模式（自动检测 Windows 系统代理与终端代理分流）
+# 正常排查模式（自动检测 Windows 系统代理与终端代理分流，结束后保持界面）
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1
 
 # 脱敏模式（截图、录屏或提交 Issue 时自动隐藏真实 IP 与代理凭据）
 powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact
+
+# 自动化/无停留模式
+powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact -NoPause
 ```
 
-> 也可以直接前往右侧 **[Releases](https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases)** 页面下载独立脚本文件，无需安装 Git。
+> 也可以直接前往右侧 **[Releases](https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases)** 页面下载独立脚本文件，无需安装 Git。Windows 下载 `check_env.ps1` 后，右键「使用 PowerShell 运行」同样会自动保持结果界面，按回车关闭。
 
 <details>
 <summary><b>手动分步排查命令（若不方便运行脚本）</b></summary>

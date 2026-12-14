@@ -2,25 +2,36 @@
 # ==============================================================================
 # Codex CLI Login & Network Environment Pre-Flight Diagnostic Tool
 # Platform : macOS / Linux / WSL2
-# Usage    : ./scripts/check_env.sh [--redact]
-#            --redact, -r : Mask outbound IP octets (safe for screenshots/videos)
+# Purpose  : Verify a clean, stable network & runtime environment before
+#            'codex login' so SMS verification succeeds on the first try and
+#            subsequent Codex CLI usage stays stable.
+# Usage    : ./scripts/check_env.sh [--redact] [--no-pause]
+#            --redact,   -r : Mask outbound IP octets (safe for screenshots/videos)
+#            --no-pause, -n : Exit immediately without waiting for Enter key
 # ==============================================================================
 
 set -uo pipefail
 
 # ----------------------------- Configuration ----------------------------------
 REDACT=false
+NO_PAUSE=false
 for arg in "$@"; do
   case "$arg" in
     --redact|-r) REDACT=true ;;
+    --no-pause|-n) NO_PAUSE=true ;;
     --help|-h)
-      echo "Usage: $0 [--redact]"
-      echo "  --redact, -r   Mask outbound IP address for safe sharing/recording"
+      echo "Usage: $0 [--redact] [--no-pause]"
+      echo "  --redact,   -r   Mask outbound IP address for safe sharing/recording"
+      echo "  --no-pause, -n   Do not pause at the end (useful for scripts/CI)"
+      echo ""
+      echo "Purpose:"
+      echo "  Pre-flight check before codex login & SMS verification to reduce"
+      echo "  risk-control failures, silent SMS drops, and session instability."
       exit 0
       ;;
     *)
       echo "Unknown option: $arg" >&2
-      echo "Usage: $0 [--redact]" >&2
+      echo "Usage: $0 [--redact] [--no-pause]" >&2
       exit 1
       ;;
   esac
@@ -47,11 +58,27 @@ fi
 print_banner() {
   printf '%s%s' "$C_CYAN" "$C_BOLD"
   echo "======================================================================"
-  echo "   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0.0)"
+  echo "   Codex CLI Auth & Network Pre-Flight Diagnostics (v1.0.1)"
   echo "======================================================================"
   printf '%s' "$C_RESET"
   printf '%sOS: %s | Host Time (UTC): %s | Redact Mode: %s%s\n\n' \
     "$C_DIM" "$(uname -s) $(uname -m)" "$(date -u '+%Y-%m-%d %H:%M:%S')" "$REDACT" "$C_RESET"
+  printf '%s%s[自检说明 / Why Pre-Flight Check]%s\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
+  echo "  目的：在执行 codex login 及手机短信验证前，先确认网络与本地环境稳定，"
+  echo "        避免因 IP 风控、代理分流、IPv6 泄漏或时钟偏差导致收不到码或反复验证，"
+  echo "        确保【短信验证一次成功】并保障【后续长期稳定使用 Codex CLI】。"
+  printf '%s  判读：[PASS] 符合低风控基线 | [WARN] 可用但易触发风控/丢码 | [FAIL] 需先修复再登录%s\n' "$C_DIM" "$C_RESET"
+}
+
+wait_before_exit() {
+  if [[ "$NO_PAUSE" == true ]]; then
+    return
+  fi
+  if [[ -t 0 && -t 1 ]]; then
+    printf '\n%s自检已完成，当前结果界面已保持（方便截图或对照排查）。%s\n' "$C_DIM" "$C_RESET"
+    printf '%s按 Enter 键关闭退出... (脚本自动化调用可加 --no-pause 跳过停留)%s' "$C_CYAN" "$C_RESET"
+    read -r _ || true
+  fi
 }
 
 section() {
@@ -312,20 +339,27 @@ else
 fi
 
 # ==============================================================================
-# Diagnostic Summary
+# Diagnostic Summary & Next Steps
 # ==============================================================================
 printf '\n%s%s======================================================================%s\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
 printf '%sSummary:%s %s%d PASS%s | %s%d WARN%s | %s%d FAIL%s\n' \
   "$C_BOLD" "$C_RESET" "$C_GREEN" "$PASS_COUNT" "$C_RESET" "$C_YELLOW" "$WARN_COUNT" "$C_RESET" "$C_RED" "$FAIL_COUNT" "$C_RESET"
 printf '%s%s======================================================================%s\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
 
+EXIT_CODE=0
 if (( FAIL_COUNT > 0 )); then
-  printf '%sAction Required:%s Resolve [FAIL] items first before retrying '\''codex login'\''.\n' "$C_RED" "$C_RESET"
-  exit 2
+  printf '%s[行动建议]%s 存在阻断项，请先修复上方 [FAIL] 项再执行 '\''codex login'\'' 或发送短信验证码，\n' "$C_RED" "$C_RESET"
+  echo "           否则极易触发 403、静默收不到短信或浪费验证次数。"
+  EXIT_CODE=2
 elif (( WARN_COUNT > 0 )); then
-  printf '%sAdvisory:%s Environment works, but [WARN] items may trigger phone verification.\n' "$C_YELLOW" "$C_RESET"
-  exit 0
+  printf '%s[行动建议]%s 当前网络已连通，但存在 [WARN] 风险项（如机房 IP、路由分流或残留 auth.json）。\n' "$C_YELLOW" "$C_RESET"
+  echo "           建议先按提示优化，以提高短信验证一次通过率并减少后续掉线。"
+  EXIT_CODE=0
 else
-  printf '%sAll Clear:%s Environment meets low-risk baseline for Codex CLI auth.\n' "$C_GREEN" "$C_RESET"
-  exit 0
+  printf '%s[行动建议]%s 环境已达到低风控稳定基线，可放心执行 '\''codex login'\'' 完成短信验证并稳定使用 Codex。\n' "$C_GREEN" "$C_RESET"
+  EXIT_CODE=0
 fi
+printf '%s排查手册：https://github.com/betterzhu6-glitch/codex-login-troubleshooter%s\n' "$C_DIM" "$C_RESET"
+
+wait_before_exit
+exit "$EXIT_CODE"

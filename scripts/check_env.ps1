@@ -52,7 +52,7 @@ $script:NoColor = -not [string]::IsNullOrEmpty($env:NO_COLOR)
 $script:FixHints = New-Object System.Collections.Generic.List[string]
 
 $script:ShopUrl = 'https://goodshopit.online/'
-$script:SmsCenterUrl = 'https://redeem.goodshopit.online/'
+$script:SmsCenterUrl = 'https://goodshopit.online/categories/sms-verification'
 $script:RepoUrl = 'https://github.com/betterzhu6-glitch/codex-login-troubleshooter'
 
 # ----------------------------- 辅助输出函数 -----------------------------------
@@ -166,7 +166,7 @@ function Show-InteractiveMenu {
     Write-ColorLine '----------------------------------------------------------------------' -Color DarkGray
     Write-ColorLine '[一键快捷跳转]（环境调整稳定后，可直接输入序号用浏览器打开）' -Color Cyan
     Write-Host ("  [1] GOODSHOP 自助商城（海外号/API方案） : {0}" -f $script:ShopUrl)
-    Write-Host ("  [2] CDK 自助核验与接码中心（一键接码）  : {0}" -f $script:SmsCenterUrl)
+    Write-Host ("  [2] Codex 手机接码专区（单次/30天接码） : {0}" -f $script:SmsCenterUrl)
     Write-Host ("  [3] GitHub 完整图文排查手册             : {0}" -f $script:RepoUrl)
     if ($isInteractive) {
         Write-ColorLine '  [Enter] 直接关闭当前窗口' -Color DarkGray
@@ -184,7 +184,7 @@ function Show-InteractiveMenu {
         if ([string]::IsNullOrWhiteSpace($choice)) { break }
         switch ($choice.Trim().ToLowerInvariant()) {
             '1' { Open-BrowserUrl -Url $script:ShopUrl -Label 'GOODSHOP 自助商城' }
-            '2' { Open-BrowserUrl -Url $script:SmsCenterUrl -Label 'CDK 自助核验与接码中心' }
+            '2' { Open-BrowserUrl -Url $script:SmsCenterUrl -Label 'Codex 手机接码专区' }
             '3' { Open-BrowserUrl -Url $script:RepoUrl -Label 'GitHub 完整排查手册' }
             'q' { return }
             '0' { return }

@@ -42,7 +42,7 @@ FAIL_COUNT=0
 FIX_HINTS=()
 
 SHOP_URL="https://goodshopit.online/"
-SMS_CENTER_URL="https://redeem.goodshopit.online/"
+SMS_CENTER_URL="https://goodshopit.online/categories/sms-verification"
 REPO_URL="https://github.com/betterzhu6-glitch/codex-login-troubleshooter"
 
 # ----------------------------- 终端配色 ---------------------------------------
@@ -135,7 +135,7 @@ show_interactive_menu() {
   printf '%s----------------------------------------------------------------------%s\n' "$C_DIM" "$C_RESET"
   printf '%s%s[一键快捷跳转]%s（环境调整稳定后，可直接输入序号用浏览器打开）\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
   echo "  [1] GOODSHOP 自助商城（海外号/API方案） : ${SHOP_URL}"
-  echo "  [2] CDK 自助核验与接码中心（一键接码）  : ${SMS_CENTER_URL}"
+  echo "  [2] Codex 手机接码专区（单次/30天接码） : ${SMS_CENTER_URL}"
   echo "  [3] GitHub 完整图文排查手册             : ${REPO_URL}"
   if [[ "$is_interactive" == true ]]; then
     printf '%s  [Enter] 直接关闭退出%s\n' "$C_DIM" "$C_RESET"
@@ -156,7 +156,7 @@ show_interactive_menu() {
     case "$choice" in
       ""|0|q|Q) break ;;
       1) open_browser_url "$SHOP_URL" "GOODSHOP 自助商城" ;;
-      2) open_browser_url "$SMS_CENTER_URL" "CDK 自助核验与接码中心" ;;
+      2) open_browser_url "$SMS_CENTER_URL" "Codex 手机接码专区" ;;
       3) open_browser_url "$REPO_URL" "GitHub 完整排查手册" ;;
       *) printf '  %s输入无效，请输入 1、2、3，或直接按 Enter 键关闭退出。%s\n' "$C_YELLOW" "$C_RESET" ;;
     esac

@@ -199,7 +199,7 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 
 * **场景 1：手头没有海外实体卡，需要完成手机验证**
   * 可参考支持「一次性接码（未收到短信支持换号）」与「30 天独享号码」的自助核验服务，按需匹配国家号段完成验证：
-  * 入口参考：[GOODSHOP 自助商城](https://goodshopit.online/) ｜ [Codex 手机接码专区](https://goodshopit.online/categories/sms-verification)
+  * 入口参考：[GOODSHOP 自助商城](https://goodshopit.online/) ｜ [Codex 手机验证｜单次接码 · 渠道2（直达）](https://goodshopit.online/products/codex-phone-once-channel-2)
 * **场景 2：短期高强度编码，想跳过账号风控直接用 Codex**
   * 若不想折腾个人账号验证，可直接选用按 Token 计费的 Codex API 短期包（如 10M / 50M / 100M Token 规格），领取 Key 后按本文「方案 C」配置环境变量即可直接投入开发。
 

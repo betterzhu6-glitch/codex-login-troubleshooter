@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.1.0)
+# Codex CLI 登录与网络环境预检工具 (v1.1.1)
 # 适用平台 : Windows PowerShell 5.1 / PowerShell 7+
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -52,7 +52,7 @@ $script:NoColor = -not [string]::IsNullOrEmpty($env:NO_COLOR)
 $script:FixHints = New-Object System.Collections.Generic.List[string]
 
 $script:ShopUrl = 'https://goodshopit.online/'
-$script:SmsCenterUrl = 'https://goodshopit.online/categories/sms-verification'
+$script:SmsProductUrl = 'https://goodshopit.online/products/codex-phone-once-channel-2'
 $script:RepoUrl = 'https://github.com/betterzhu6-glitch/codex-login-troubleshooter'
 
 # ----------------------------- 辅助输出函数 -----------------------------------
@@ -83,7 +83,7 @@ function Write-Banner {
     $redactLabel = if ($Redact) { '已开启（录屏/截图脱敏）' } else { '未开启（标准模式）' }
 
     Write-ColorLine '======================================================================' -Color Cyan
-    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.1.0 · Windows)' -Color Cyan
+    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.1.1 · Windows)' -Color Cyan
     Write-ColorLine '======================================================================' -Color Cyan
     Write-ColorLine ("系统: {0} | PowerShell: {1}" -f $osVer, $psVer) -Color DarkGray
     Write-ColorLine ("UTC时间: {0} | 脱敏模式: {1}" -f $utcNow, $redactLabel) -Color DarkGray
@@ -165,9 +165,9 @@ function Show-InteractiveMenu {
 
     Write-ColorLine '----------------------------------------------------------------------' -Color DarkGray
     Write-ColorLine '[一键快捷跳转]（环境调整稳定后，可直接输入序号用浏览器打开）' -Color Cyan
-    Write-Host ("  [1] GOODSHOP 自助商城（海外号/API方案） : {0}" -f $script:ShopUrl)
-    Write-Host ("  [2] Codex 手机接码专区（单次/30天接码） : {0}" -f $script:SmsCenterUrl)
-    Write-Host ("  [3] GitHub 完整图文排查手册             : {0}" -f $script:RepoUrl)
+    Write-Host ("  [1] GOODSHOP 自助商城（海外号/API方案）       : {0}" -f $script:ShopUrl)
+    Write-Host ("  [2] Codex 手机验证｜单次接码·渠道2（直达）    : {0}" -f $script:SmsProductUrl)
+    Write-Host ("  [3] GitHub 完整图文排查手册                   : {0}" -f $script:RepoUrl)
     if ($isInteractive) {
         Write-ColorLine '  [Enter] 直接关闭当前窗口' -Color DarkGray
     }
@@ -184,7 +184,7 @@ function Show-InteractiveMenu {
         if ([string]::IsNullOrWhiteSpace($choice)) { break }
         switch ($choice.Trim().ToLowerInvariant()) {
             '1' { Open-BrowserUrl -Url $script:ShopUrl -Label 'GOODSHOP 自助商城' }
-            '2' { Open-BrowserUrl -Url $script:SmsCenterUrl -Label 'Codex 手机接码专区' }
+            '2' { Open-BrowserUrl -Url $script:SmsProductUrl -Label 'Codex 手机验证｜单次接码·渠道2' }
             '3' { Open-BrowserUrl -Url $script:RepoUrl -Label 'GitHub 完整排查手册' }
             'q' { return }
             '0' { return }
@@ -268,7 +268,7 @@ function Invoke-HttpProbe {
         $req.Timeout = $TimeoutSec * 1000
         $req.ReadWriteTimeout = $TimeoutSec * 1000
         $req.AllowAutoRedirect = $false
-        $req.UserAgent = 'codex-login-troubleshooter/1.1.0'
+        $req.UserAgent = 'codex-login-troubleshooter/1.1.1'
 
         if (-not [string]::IsNullOrWhiteSpace($ProxyUri)) {
             $parsedProxy = [Uri]$ProxyUri

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.1.0)
+# Codex CLI 登录与网络环境预检工具 (v1.1.1)
 # 适用平台 : macOS / Linux / WSL2
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -42,7 +42,7 @@ FAIL_COUNT=0
 FIX_HINTS=()
 
 SHOP_URL="https://goodshopit.online/"
-SMS_CENTER_URL="https://goodshopit.online/categories/sms-verification"
+SMS_PRODUCT_URL="https://goodshopit.online/products/codex-phone-once-channel-2"
 REPO_URL="https://github.com/betterzhu6-glitch/codex-login-troubleshooter"
 
 # ----------------------------- 终端配色 ---------------------------------------
@@ -77,7 +77,7 @@ print_banner() {
   fi
   printf '%s%s' "$C_CYAN" "$C_BOLD"
   echo "======================================================================"
-  echo "     Codex CLI 登录与网络环境自检工具 (v1.1.0 · Unix/WSL2)"
+  echo "     Codex CLI 登录与网络环境自检工具 (v1.1.1 · Unix/WSL2)"
   echo "======================================================================"
   printf '%s' "$C_RESET"
   printf '%s系统: %s | UTC时间: %s | 脱敏模式: %s%s\n\n' \
@@ -134,9 +134,9 @@ show_interactive_menu() {
 
   printf '%s----------------------------------------------------------------------%s\n' "$C_DIM" "$C_RESET"
   printf '%s%s[一键快捷跳转]%s（环境调整稳定后，可直接输入序号用浏览器打开）\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
-  echo "  [1] GOODSHOP 自助商城（海外号/API方案） : ${SHOP_URL}"
-  echo "  [2] Codex 手机接码专区（单次/30天接码） : ${SMS_CENTER_URL}"
-  echo "  [3] GitHub 完整图文排查手册             : ${REPO_URL}"
+  echo "  [1] GOODSHOP 自助商城（海外号/API方案）       : ${SHOP_URL}"
+  echo "  [2] Codex 手机验证｜单次接码·渠道2（直达）    : ${SMS_PRODUCT_URL}"
+  echo "  [3] GitHub 完整图文排查手册                   : ${REPO_URL}"
   if [[ "$is_interactive" == true ]]; then
     printf '%s  [Enter] 直接关闭退出%s\n' "$C_DIM" "$C_RESET"
   fi
@@ -156,7 +156,7 @@ show_interactive_menu() {
     case "$choice" in
       ""|0|q|Q) break ;;
       1) open_browser_url "$SHOP_URL" "GOODSHOP 自助商城" ;;
-      2) open_browser_url "$SMS_CENTER_URL" "Codex 手机接码专区" ;;
+      2) open_browser_url "$SMS_PRODUCT_URL" "Codex 手机验证｜单次接码·渠道2" ;;
       3) open_browser_url "$REPO_URL" "GitHub 完整排查手册" ;;
       *) printf '  %s输入无效，请输入 1、2、3，或直接按 Enter 键关闭退出。%s\n' "$C_YELLOW" "$C_RESET" ;;
     esac

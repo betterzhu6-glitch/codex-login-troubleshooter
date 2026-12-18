@@ -207,6 +207,16 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 
 ---
 
+## 延伸阅读与配套工具
+
+- **Codex 怎么充值（订阅 / 点数 / API 全景对比）**：[Codex 怎么充值？2026 Plus/Pro 订阅、点数加购与 API 完整教程（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/)
+- **Codex 免费福利与短信接码实操**：[Codex 福利教程与短信接码指南（AI 福利站）](https://gptwelfare.com/guides/codex-welfare-sms-guide/)
+- **OpenAI / Codex / Google 通用接码排查**：[手机短信接码避坑指南（AI 福利站）](https://gptwelfare.com/guides/sms-verification-guide/)
+- **Codex 入门与用量检查**：[Codex 入门教程：安装登录、首个项目与用量检查（GoodShopit）](https://goodshopit.online/blog/codex-getting-started)
+- **环境变量冲突与计费速查脚本**：[betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh)
+
+---
+
 ## Contributing & Feedback
 
 如果你在特定系统环境（如 Windows / WSL2 / 远程 SSH / Docker 容器）下遇到新的登录回调报错，欢迎先运行脱敏自检脚本（`./scripts/check_env.sh --redact` 或 `.\scripts\check_env.ps1 -Redact`），将脱敏后的终端输出提交至 Issues，共同完善本排查手册。

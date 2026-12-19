@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.1.1)
+# Codex CLI 登录与网络环境预检工具 (v1.2.0)
 # 适用平台 : Windows PowerShell 5.1 / PowerShell 7+
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -51,8 +51,13 @@ $script:FailCount = 0
 $script:NoColor = -not [string]::IsNullOrEmpty($env:NO_COLOR)
 $script:FixHints = New-Object System.Collections.Generic.List[string]
 
-$script:ShopUrl = 'https://goodshopit.online/'
-$script:SmsProductUrl = 'https://goodshopit.online/products/codex-phone-once-channel-2'
+$script:UtmBase = 'utm_source=github&utm_medium=script_menu&utm_campaign=codex-login-troubleshooter'
+$script:SmsOnceUrl = "https://goodshopit.online/products/codex-phone-once-channel-2?$($script:UtmBase)&utm_content=menu-sms-ch2"
+$script:Sms30dUrl = "https://goodshopit.online/products/goodshop-openai-pingme-30d?$($script:UtmBase)&utm_content=menu-sms-30d"
+$script:PlusDirectUrl = "https://goodshopit.online/products/goodshop-gpt-plus-direct?$($script:UtmBase)&utm_content=menu-gpt-plus"
+$script:CodexApiUrl = "https://goodshopit.online/products/goodshop-prodseller-codex10m?$($script:UtmBase)&utm_content=menu-codex-api10m"
+$script:ShopCatUrl = "https://goodshopit.online/categories/gpt-recharge?$($script:UtmBase)&utm_content=menu-shop-cat"
+$script:GuideUrl = "https://gptwelfare.com/guides/codex-recharge/?$($script:UtmBase)&utm_content=menu-codex-guide"
 $script:RepoUrl = 'https://github.com/betterzhu6-glitch/codex-login-troubleshooter'
 
 # ----------------------------- 辅助输出函数 -----------------------------------
@@ -83,7 +88,7 @@ function Write-Banner {
     $redactLabel = if ($Redact) { '已开启（录屏/截图脱敏）' } else { '未开启（标准模式）' }
 
     Write-ColorLine '======================================================================' -Color Cyan
-    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.1.1 · Windows)' -Color Cyan
+    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.2.0 · Windows)' -Color Cyan
     Write-ColorLine '======================================================================' -Color Cyan
     Write-ColorLine ("系统: {0} | PowerShell: {1}" -f $osVer, $psVer) -Color DarkGray
     Write-ColorLine ("UTC时间: {0} | 脱敏模式: {1}" -f $utcNow, $redactLabel) -Color DarkGray
@@ -165,9 +170,13 @@ function Show-InteractiveMenu {
 
     Write-ColorLine '----------------------------------------------------------------------' -Color DarkGray
     Write-ColorLine '[一键快捷跳转]（环境调整稳定后，可直接输入序号用浏览器打开）' -Color Cyan
-    Write-Host ("  [1] GOODSHOP 自助商城（海外号/API方案）       : {0}" -f $script:ShopUrl)
-    Write-Host ("  [2] Codex 手机验证｜单次接码·渠道2（直达）    : {0}" -f $script:SmsProductUrl)
-    Write-Host ("  [3] GitHub 完整图文排查手册                   : {0}" -f $script:RepoUrl)
+    Write-Host '  [1] Codex 单次接码·渠道2（首次过 add-phone 验证）  : goodshopit.online/products/codex-phone-once-channel-2'
+    Write-Host '  [2] Codex/OpenAI 30天独享保号（2条短信·防复验）    : goodshopit.online/products/goodshop-openai-pingme-30d'
+    Write-Host '  [3] ChatGPT Plus 本人直充（含 Codex 配额·免密码）  : goodshopit.online/products/goodshop-gpt-plus-direct'
+    Write-Host '  [4] Codex API 10M 短期包（跳过手机验证直连编码）   : goodshopit.online/products/goodshop-prodseller-codex10m'
+    Write-Host '  [5] Codex 点数加购 & 全部 GPT 现货分类页           : goodshopit.online/categories/gpt-recharge'
+    Write-Host '  [6] AI 福利站：Codex/GPT 充值与接码免费图文教程    : gptwelfare.com/guides/codex-recharge/'
+    Write-Host ("  [7] GitHub 完整图文排查手册                        : {0}" -f $script:RepoUrl)
     if ($isInteractive) {
         Write-ColorLine '  [Enter] 直接关闭当前窗口' -Color DarkGray
     }
@@ -177,19 +186,23 @@ function Show-InteractiveMenu {
 
     while ($true) {
         try {
-            $choice = Read-Host '请输入 1 / 2 / 3 一键跳转浏览器，或直接按 Enter 退出'
+            $choice = Read-Host '请输入 1~7 一键跳转浏览器，或直接按 Enter 退出'
         } catch {
             break
         }
         if ([string]::IsNullOrWhiteSpace($choice)) { break }
         switch ($choice.Trim().ToLowerInvariant()) {
-            '1' { Open-BrowserUrl -Url $script:ShopUrl -Label 'GOODSHOP 自助商城' }
-            '2' { Open-BrowserUrl -Url $script:SmsProductUrl -Label 'Codex 手机验证｜单次接码·渠道2' }
-            '3' { Open-BrowserUrl -Url $script:RepoUrl -Label 'GitHub 完整排查手册' }
+            '1' { Open-BrowserUrl -Url $script:SmsOnceUrl -Label 'Codex 单次接码·渠道2' }
+            '2' { Open-BrowserUrl -Url $script:Sms30dUrl -Label 'Codex/OpenAI 30天独享保号' }
+            '3' { Open-BrowserUrl -Url $script:PlusDirectUrl -Label 'ChatGPT Plus 本人直充' }
+            '4' { Open-BrowserUrl -Url $script:CodexApiUrl -Label 'Codex API 10M 短期包' }
+            '5' { Open-BrowserUrl -Url $script:ShopCatUrl -Label 'GoodShopit GPT/Codex 全部现货' }
+            '6' { Open-BrowserUrl -Url $script:GuideUrl -Label 'AI 福利站 Codex/GPT 图文教程' }
+            '7' { Open-BrowserUrl -Url $script:RepoUrl -Label 'GitHub 完整排查手册' }
             'q' { return }
             '0' { return }
             default {
-                Write-ColorLine '  输入无效，请输入 1、2、3，或直接按 Enter 键关闭窗口。' -Color Yellow
+                Write-ColorLine '  输入无效，请输入 1~7，或直接按 Enter 键关闭窗口。' -Color Yellow
             }
         }
     }

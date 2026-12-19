@@ -6,6 +6,8 @@
 [![License](assets/badge-license.svg)](LICENSE)
 
 > 一份面向开发者的 **Codex CLI 登录触发手机验证（Step-up Phone Verification）** 深度排查手册。涵盖 OAuth 2.0 回调链路分析、IP/ASN 风控评分机制、运营商号段识别原理（HLR / Line Type）以及免交互式登录的环境变量配置方案。
+>
+> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查](#4-常见报错速查表error-matrix) · [📖 Codex / GPT 充值与接码完整图文指南（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
 
 ---
 
@@ -192,27 +194,25 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 
 ## 5. 附录：实测工具与扩展资源
 
-<details>
-<summary><b>点击展开：海外号码验证渠道与免登录 Codex API 替代方案（按需参考）</b></summary>
+> **安全声明**：请勿在 GitHub Issue、公开社群或向任何第三方泄露你的账号密码、完整 `Session JSON`、`accessToken` 或短信验证码。所有凭据仅应在官方或受信任的 HTTPS 加密页面自行提交；以下第三方入口的实时价格、库存与售后说明请以实际商品页为准。
 
-> **安全声明**：请勿在 GitHub Issue、公开社群或向任何第三方泄露你的账号密码、完整 `Session JSON`、`accessToken` 或短信验证码。所有凭据仅应在官方或受信任的 HTTPS 加密页面自行提交。
-
-* **场景 1：手头没有海外实体卡，需要完成手机验证**
-  * 可参考支持「一次性接码（未收到短信支持换号）」与「30 天独享号码」的自助核验服务，按需匹配国家号段完成验证：
-  * 入口参考：[GOODSHOP 自助商城](https://goodshopit.online/) ｜ [Codex 手机验证｜单次接码 · 渠道2（直达）](https://goodshopit.online/products/codex-phone-once-channel-2)
-* **场景 2：短期高强度编码，想跳过账号风控直接用 Codex**
-  * 若不想折腾个人账号验证，可直接选用按 Token 计费的 Codex API 短期包（如 10M / 50M / 100M Token 规格），领取 Key 后按本文「方案 C」配置环境变量即可直接投入开发。
-
-</details>
+| 你的当前场景 | 推荐入口（按需参考） | 说明 |
+| :--- | :--- | :--- |
+| **卡在 `add-phone` 首次过验证**（无海外实体卡） | [Codex 手机验证｜单次接码 · 渠道2](https://goodshopit.online/products/codex-phone-once-channel-2?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-sms-ch2) | 非虚拟号独立通道，适合单次过验（支持未收码换号） |
+| **需要换设备 / 二次复收验证码** | [Codex / OpenAI 30 天独享接码（2 条短信）](https://goodshopit.online/products/goodshop-openai-pingme-30d?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-sms-30d) | 30 天周期内保留号码，减少二次校验失联风险 |
+| **不想折腾账号验证，直接用 API 编码** | [Codex API 10M Token 短期包](https://goodshopit.online/products/goodshop-prodseller-codex10m?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-codex-api10m) | 领取 Key 后按本文「方案 C」配置环境变量即可直连 |
+| **开通 ChatGPT Plus 或补充 Codex 点数** | [ChatGPT Plus 本人账号直充](https://goodshopit.online/products/goodshop-gpt-plus-direct?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-gpt-plus) ｜ [Codex 250 点数加购](https://goodshopit.online/products/goodshop-gpt-credit250-direct?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-codex-credit250) | 免提供密码；Plus 周期内配额触顶可按需叠加 250 / 500 点 |
+| **浏览全部 GPT / Codex 方案与博客说明** | [GPT & Codex 充值分类页](https://goodshopit.online/categories/gpt-recharge?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-shop-cat) ｜ [GoodShopit 自助商城](https://goodshopit.online/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=appendix-shop-home) | 查看实时价格、库存状态及兑换中心指引 |
 
 ---
 
 ## 延伸阅读与配套工具
 
-- **Codex 怎么充值（订阅 / 点数 / API 全景对比）**：[Codex 怎么充值？2026 Plus/Pro 订阅、点数加购与 API 完整教程（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/)
-- **Codex 免费福利与短信接码实操**：[Codex 福利教程与短信接码指南（AI 福利站）](https://gptwelfare.com/guides/codex-welfare-sms-guide/)
-- **OpenAI / Codex / Google 通用接码排查**：[手机短信接码避坑指南（AI 福利站）](https://gptwelfare.com/guides/sms-verification-guide/)
-- **Codex 入门与用量检查**：[Codex 入门教程：安装登录、首个项目与用量检查（GoodShopit）](https://goodshopit.online/blog/codex-getting-started)
+- **Codex 怎么充值（订阅 / 点数 / API 全景对比）**：[Codex 怎么充值？2026 Plus/Pro 订阅、点数加购与 API 完整教程（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-recharge)
+- **GPT 怎么充值（官方路径与渠道排查）**：[GPT 怎么充值？ChatGPT Plus 开通与 OpenAI API 排查教程（AI 福利站）](https://gptwelfare.com/guides/gpt-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-gpt-recharge)
+- **Codex 免费福利与短信接码实操**：[Codex 福利教程与短信接码指南（AI 福利站）](https://gptwelfare.com/guides/codex-welfare-sms-guide/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-sms)
+- **OpenAI / Codex / Google 通用接码排查**：[手机短信接码避坑指南（AI 福利站）](https://gptwelfare.com/guides/sms-verification-guide/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-sms-guide)
+- **Codex 入门与选购指南**：[Codex 入门教程（GoodShopit）](https://goodshopit.online/blog/codex-getting-started?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-started) ｜ [GPT 充值方式与商品区别（GoodShopit）](https://goodshopit.online/blog/gpt-recharge-options?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-gpt-options)
 - **环境变量冲突与计费速查脚本**：[betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh)
 
 ---

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.1.1)
+# Codex CLI 登录与网络环境预检工具 (v1.2.0)
 # 适用平台 : macOS / Linux / WSL2
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -41,8 +41,13 @@ WARN_COUNT=0
 FAIL_COUNT=0
 FIX_HINTS=()
 
-SHOP_URL="https://goodshopit.online/"
-SMS_PRODUCT_URL="https://goodshopit.online/products/codex-phone-once-channel-2"
+UTM_BASE="utm_source=github&utm_medium=script_menu&utm_campaign=codex-login-troubleshooter"
+SMS_ONCE_URL="https://goodshopit.online/products/codex-phone-once-channel-2?${UTM_BASE}&utm_content=menu-sms-ch2"
+SMS_30D_URL="https://goodshopit.online/products/goodshop-openai-pingme-30d?${UTM_BASE}&utm_content=menu-sms-30d"
+PLUS_DIRECT_URL="https://goodshopit.online/products/goodshop-gpt-plus-direct?${UTM_BASE}&utm_content=menu-gpt-plus"
+CODEX_API_URL="https://goodshopit.online/products/goodshop-prodseller-codex10m?${UTM_BASE}&utm_content=menu-codex-api10m"
+SHOP_CAT_URL="https://goodshopit.online/categories/gpt-recharge?${UTM_BASE}&utm_content=menu-shop-cat"
+GUIDE_URL="https://gptwelfare.com/guides/codex-recharge/?${UTM_BASE}&utm_content=menu-codex-guide"
 REPO_URL="https://github.com/betterzhu6-glitch/codex-login-troubleshooter"
 
 # ----------------------------- 终端配色 ---------------------------------------
@@ -77,7 +82,7 @@ print_banner() {
   fi
   printf '%s%s' "$C_CYAN" "$C_BOLD"
   echo "======================================================================"
-  echo "     Codex CLI 登录与网络环境自检工具 (v1.1.1 · Unix/WSL2)"
+  echo "     Codex CLI 登录与网络环境自检工具 (v1.2.0 · Unix/WSL2)"
   echo "======================================================================"
   printf '%s' "$C_RESET"
   printf '%s系统: %s | UTC时间: %s | 脱敏模式: %s%s\n\n' \
@@ -111,7 +116,8 @@ open_browser_url() {
     printf '  %s-> 已在默认浏览器打开 %s: %s%s\n' "$C_GREEN" "$label" "$url" "$C_RESET"
     return
   elif command -v cmd.exe >/dev/null 2>&1; then
-    cmd.exe /c start "" "$url" >/dev/null 2>&1 && printf '  %s-> 已在默认浏览器打开 %s: %s%s\n' "$C_GREEN" "$label" "$url" "$C_RESET" && return
+    local cmd_url="${url//&/^&}"
+    cmd.exe /c start "" "$cmd_url" >/dev/null 2>&1 && printf '  %s-> 已在默认浏览器打开 %s: %s%s\n' "$C_GREEN" "$label" "$url" "$C_RESET" && return
   fi
   printf '  %s-> 未检测到图形浏览器打开命令，请手动复制访问: %s%s\n' "$C_YELLOW" "$url" "$C_RESET"
 }
@@ -134,9 +140,13 @@ show_interactive_menu() {
 
   printf '%s----------------------------------------------------------------------%s\n' "$C_DIM" "$C_RESET"
   printf '%s%s[一键快捷跳转]%s（环境调整稳定后，可直接输入序号用浏览器打开）\n' "$C_CYAN" "$C_BOLD" "$C_RESET"
-  echo "  [1] GOODSHOP 自助商城（海外号/API方案）       : ${SHOP_URL}"
-  echo "  [2] Codex 手机验证｜单次接码·渠道2（直达）    : ${SMS_PRODUCT_URL}"
-  echo "  [3] GitHub 完整图文排查手册                   : ${REPO_URL}"
+  echo "  [1] Codex 单次接码·渠道2（首次过 add-phone 验证）  : goodshopit.online/products/codex-phone-once-channel-2"
+  echo "  [2] Codex/OpenAI 30天独享保号（2条短信·防复验）    : goodshopit.online/products/goodshop-openai-pingme-30d"
+  echo "  [3] ChatGPT Plus 本人直充（含 Codex 配额·免密码）  : goodshopit.online/products/goodshop-gpt-plus-direct"
+  echo "  [4] Codex API 10M 短期包（跳过手机验证直连编码）   : goodshopit.online/products/goodshop-prodseller-codex10m"
+  echo "  [5] Codex 点数加购 & 全部 GPT 现货分类页           : goodshopit.online/categories/gpt-recharge"
+  echo "  [6] AI 福利站：Codex/GPT 充值与接码免费图文教程    : gptwelfare.com/guides/codex-recharge/"
+  echo "  [7] GitHub 完整图文排查手册                        : ${REPO_URL}"
   if [[ "$is_interactive" == true ]]; then
     printf '%s  [Enter] 直接关闭退出%s\n' "$C_DIM" "$C_RESET"
   fi
@@ -148,17 +158,21 @@ show_interactive_menu() {
 
   local choice=""
   while true; do
-    printf '%s请输入 1 / 2 / 3 一键跳转浏览器，或直接按 Enter 退出: %s' "$C_CYAN" "$C_RESET"
+    printf '%s请输入 1~7 一键跳转浏览器，或直接按 Enter 退出: %s' "$C_CYAN" "$C_RESET"
     if ! read -r choice; then
       break
     fi
     choice="$(printf '%s' "$choice" | tr -d '[:space:]')"
     case "$choice" in
       ""|0|q|Q) break ;;
-      1) open_browser_url "$SHOP_URL" "GOODSHOP 自助商城" ;;
-      2) open_browser_url "$SMS_PRODUCT_URL" "Codex 手机验证｜单次接码·渠道2" ;;
-      3) open_browser_url "$REPO_URL" "GitHub 完整排查手册" ;;
-      *) printf '  %s输入无效，请输入 1、2、3，或直接按 Enter 键关闭退出。%s\n' "$C_YELLOW" "$C_RESET" ;;
+      1) open_browser_url "$SMS_ONCE_URL" "Codex 单次接码·渠道2" ;;
+      2) open_browser_url "$SMS_30D_URL" "Codex/OpenAI 30天独享保号" ;;
+      3) open_browser_url "$PLUS_DIRECT_URL" "ChatGPT Plus 本人直充" ;;
+      4) open_browser_url "$CODEX_API_URL" "Codex API 10M 短期包" ;;
+      5) open_browser_url "$SHOP_CAT_URL" "GoodShopit GPT/Codex 全部现货" ;;
+      6) open_browser_url "$GUIDE_URL" "AI 福利站 Codex/GPT 图文教程" ;;
+      7) open_browser_url "$REPO_URL" "GitHub 完整排查手册" ;;
+      *) printf '  %s输入无效，请输入 1~7，或直接按 Enter 键关闭退出。%s\n' "$C_YELLOW" "$C_RESET" ;;
     esac
   done
 }

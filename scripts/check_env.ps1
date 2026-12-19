@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.2.0)
+# Codex CLI 登录与网络环境预检工具 (v1.3.0)
 # 适用平台 : Windows PowerShell 5.1 / PowerShell 7+
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -88,7 +88,7 @@ function Write-Banner {
     $redactLabel = if ($Redact) { '已开启（录屏/截图脱敏）' } else { '未开启（标准模式）' }
 
     Write-ColorLine '======================================================================' -Color Cyan
-    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.2.0 · Windows)' -Color Cyan
+    Write-ColorLine '        Codex CLI 登录与网络环境自检工具 (v1.3.0 · Windows)' -Color Cyan
     Write-ColorLine '======================================================================' -Color Cyan
     Write-ColorLine ("系统: {0} | PowerShell: {1}" -f $osVer, $psVer) -Color DarkGray
     Write-ColorLine ("UTC时间: {0} | 脱敏模式: {1}" -f $utcNow, $redactLabel) -Color DarkGray
@@ -281,7 +281,7 @@ function Invoke-HttpProbe {
         $req.Timeout = $TimeoutSec * 1000
         $req.ReadWriteTimeout = $TimeoutSec * 1000
         $req.AllowAutoRedirect = $false
-        $req.UserAgent = 'codex-login-troubleshooter/1.1.1'
+        $req.UserAgent = 'codex-login-troubleshooter/1.3.0'
 
         if (-not [string]::IsNullOrWhiteSpace($ProxyUri)) {
             $parsedProxy = [Uri]$ProxyUri
@@ -340,9 +340,9 @@ if ($curlCmd) { $script:CurlPath = $curlCmd.Source }
 Write-Banner
 
 # ==============================================================================
-# [1/6] Codex CLI 与本地配置检查
+# [1/7] Codex CLI、auth.json 与 config.toml 配置检查
 # ==============================================================================
-Write-Section '1/6' 'Codex CLI 与本地配置检查'
+Write-Section '1/7' 'Codex CLI、auth.json 与 config.toml 配置检查'
 
 $codexCmd = Get-Command 'codex' -ErrorAction SilentlyContinue
 if ($codexCmd) {
@@ -359,23 +359,81 @@ if (Test-Path $codexDir) {
     Write-Info ("已检测到配置目录: {0}" -f $codexDir)
     $authFile = Join-Path $codexDir 'auth.json'
     if (Test-Path $authFile) {
-        Write-Warn '检测到历史 OAuth 缓存 (~/.codex/auth.json)，若登录反复跳转建议清理'
-        Add-FixHint '【清理旧缓存】若登录死循环或报错，先备份移除旧凭证再重登：Move-Item "$HOME\.codex\auth.json" "$HOME\.codex\auth.json.bak" -Force'
+        $authRaw = Get-Content -Path $authFile -Raw -ErrorAction SilentlyContinue
+        if ([string]::IsNullOrWhiteSpace($authRaw)) {
+            Write-Warn '~/.codex/auth.json 为空文件（易导致登录死循环或 missing chatgpt_account_id）'
+            Add-FixHint '【清理损坏缓存】移除空 auth.json 后重登：Move-Item "$HOME\.codex\auth.json" "$HOME\.codex\auth.json.bak" -Force'
+        } else {
+            try {
+                $null = $authRaw | ConvertFrom-Json
+                if ($authRaw -notmatch 'chatgpt_account_id|account_id|OPENAI_API_KEY') {
+                    Write-Warn '~/.codex/auth.json 缺少 account_id 字段，若出现 missing chatgpt_account_id 或反复回跳建议清理重登'
+                } else {
+                    Write-Warn '检测到历史 OAuth 缓存 (~/.codex/auth.json)，若登录反复跳转建议先备份清理'
+                }
+            } catch {
+                Write-Fail '~/.codex/auth.json JSON 格式已损坏，将直接导致登录态无法写入'
+                Add-FixHint '【修复损坏 auth.json】立即备份移除损坏文件：Move-Item "$HOME\.codex\auth.json" "$HOME\.codex\auth.json.bak" -Force，再重新执行 codex login。'
+            }
+            Add-FixHint '【清理旧缓存】若登录死循环或报错，先备份移除旧凭证再重登：Move-Item "$HOME\.codex\auth.json" "$HOME\.codex\auth.json.bak" -Force'
+        }
     } else {
         Write-Ok '未发现残留的 ~/.codex/auth.json 缓存文件'
     }
     $cfgFile = Join-Path $codexDir 'config.toml'
     if (Test-Path $cfgFile) {
-        Write-Info '检测到自定义配置文件: ~/.codex/config.toml'
+        $cfgText = Get-Content -Path $cfgFile -Raw -ErrorAction SilentlyContinue
+        if ($cfgText -and ($cfgText -match '(?m)^\s*(base_url|env_key|model_provider)\s*=')) {
+            Write-Warn '~/.codex/config.toml 包含自定义 base_url / env_key / model_provider（使用 ChatGPT Plus 登录时请核对是否冲突）'
+            Add-FixHint '【核对 config.toml】若改回官方 ChatGPT Plus 账号登录，请检查并注释 ~/.codex/config.toml 中自定义的第三方 model_provider / base_url 段。'
+        } else {
+            Write-Ok '已检测到 ~/.codex/config.toml，未发现明显的自定义 API 覆盖冲突'
+        }
     }
 } else {
     Write-Ok '本地状态干净：~/.codex 目录尚未初始化，无历史缓存干扰'
 }
 
 # ==============================================================================
-# [2/6] 代理与环境变量检查
+# [2/7] OAuth 本地回调端口 (localhost:1455) 占用检测
 # ==============================================================================
-Write-Section '2/6' '代理与环境变量检查'
+Write-Section '2/7' 'OAuth 本地回调端口 (localhost:1455) 占用检测'
+
+$port1455Pids = New-Object System.Collections.Generic.List[int]
+try {
+    $conns = Get-NetTCPConnection -LocalPort 1455 -State Listen -ErrorAction Stop
+    foreach ($c in $conns) {
+        if ($c.OwningProcess -and -not $port1455Pids.Contains([int]$c.OwningProcess)) {
+            $port1455Pids.Add([int]$c.OwningProcess)
+        }
+    }
+} catch {
+    $nsOut = (netstat -ano 2>$null) | Select-String -Pattern ':1455\s+.*LISTENING\s+(\d+)'
+    foreach ($m in $nsOut) {
+        if ($m.Line -match 'LISTENING\s+(\d+)') {
+            $pidNum = [int]$Matches[1]
+            if (-not $port1455Pids.Contains($pidNum)) { $port1455Pids.Add($pidNum) }
+        }
+    }
+}
+
+if ($port1455Pids.Count -gt 0) {
+    $procDesc = @()
+    foreach ($pidVal in $port1455Pids) {
+        $pObj = Get-Process -Id $pidVal -ErrorAction SilentlyContinue
+        $pName = if ($pObj) { $pObj.ProcessName } else { 'unknown' }
+        $procDesc += ("{0} (PID={1})" -f $pName, $pidVal)
+    }
+    Write-Warn ("检测到本地端口 1455 已被占用：{0}，可能导致 codex login 回调失败或卡死" -f ($procDesc -join ', '))
+    Add-FixHint ("【释放 1455 回调端口】先结束残留占用进程再执行 codex login：Stop-Process -Id {0} -Force" -f ($port1455Pids -join ','))
+} else {
+    Write-Ok '本地回调端口 1455 空闲（OAuth 登录回调无端口冲突）'
+}
+
+# ==============================================================================
+# [3/7] 代理与环境变量检查
+# ==============================================================================
+Write-Section '3/7' '代理与环境变量检查'
 
 $shellProxyActive = $false
 foreach ($varName in @('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY')) {
@@ -436,9 +494,9 @@ if (-not [string]::IsNullOrWhiteSpace($baseUrl)) {
 }
 
 # ==============================================================================
-# [3/6] 出口 IPv4、归属地与 ASN 风控评估
+# [4/7] 出口 IPv4、归属地与 ASN 风控评估
 # ==============================================================================
-Write-Section '3/6' '出口 IPv4、归属地与 ASN 风控评估'
+Write-Section '4/7' '出口 IPv4、归属地与 ASN 风控评估'
 
 $outIp = ''
 $outCountry = ''
@@ -504,9 +562,9 @@ if ([string]::IsNullOrWhiteSpace($ipInfoRaw)) {
 }
 
 # ==============================================================================
-# [4/6] IPv6 双栈泄漏检测
+# [5/7] IPv6 双栈泄漏检测
 # ==============================================================================
-Write-Section '4/6' 'IPv6 双栈泄漏检测'
+Write-Section '5/7' 'IPv6 双栈泄漏检测'
 
 $ipv6Out = ''
 if ($script:CurlPath) {
@@ -522,9 +580,9 @@ if (-not [string]::IsNullOrWhiteSpace($ipv6Out) -and ($ipv6Out -like '*:*')) {
 }
 
 # ==============================================================================
-# [5/6] OpenAI 边缘网关与路由一致性检测
+# [6/7] OpenAI 边缘网关与路由一致性检测
 # ==============================================================================
-Write-Section '5/6' 'OpenAI 边缘网关与路由一致性检测'
+Write-Section '6/7' 'OpenAI 边缘网关与路由一致性检测'
 
 $cfProbe = Invoke-HttpProbe -Uri 'https://chatgpt.com/cdn-cgi/trace' -TimeoutSec 10 -ProxyUri $script:EffectiveProxy
 if ($cfProbe.Success -and -not [string]::IsNullOrWhiteSpace($cfProbe.Content)) {
@@ -570,9 +628,9 @@ if ($authCode -in @(200, 301, 302, 307, 308, 403, 404)) {
 }
 
 # ==============================================================================
-# [6/6] 系统时钟偏移检测（NTP / JWT）
+# [7/7] 系统时钟偏移检测（NTP / JWT）
 # ==============================================================================
-Write-Section '6/6' '系统时钟偏移检测（NTP / JWT 校验）'
+Write-Section '7/7' '系统时钟偏移检测（NTP / JWT 校验）'
 
 $dateProbe = Invoke-HttpProbe -Uri 'https://api.openai.com' -Method 'HEAD' -TimeoutSec 8 -ProxyUri $script:EffectiveProxy
 $serverDate = $dateProbe.DateHeader

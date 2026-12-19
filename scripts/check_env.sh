@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Codex CLI 登录与网络环境预检工具 (v1.2.0)
+# Codex CLI 登录与网络环境预检工具 (v1.3.0)
 # 适用平台 : macOS / Linux / WSL2
 # 自检目的 : 在执行 codex login 及手机短信验证前，提前排查网络与本地环境，
 #            确保短信验证一次成功，并保障后续长期稳定使用 Codex CLI。
@@ -82,7 +82,7 @@ print_banner() {
   fi
   printf '%s%s' "$C_CYAN" "$C_BOLD"
   echo "======================================================================"
-  echo "     Codex CLI 登录与网络环境自检工具 (v1.2.0 · Unix/WSL2)"
+  echo "     Codex CLI 登录与网络环境自检工具 (v1.3.0 · Unix/WSL2)"
   echo "======================================================================"
   printf '%s' "$C_RESET"
   printf '%s系统: %s | UTC时间: %s | 脱敏模式: %s%s\n\n' \
@@ -235,9 +235,9 @@ fi
 print_banner
 
 # ==============================================================================
-# [1/6] Codex CLI 与本地配置检查
+# [1/7] Codex CLI、auth.json 与 config.toml 配置检查
 # ==============================================================================
-section "1/6" "Codex CLI 与本地配置检查"
+section "1/7" "Codex CLI、auth.json 与 config.toml 配置检查"
 
 if command -v codex >/dev/null 2>&1; then
   CODEX_VER="$(codex --version 2>/dev/null | head -n 1 || echo '未知版本')"
@@ -250,22 +250,59 @@ fi
 if [[ -d "$HOME/.codex" ]]; then
   info "已检测到配置目录: ~/.codex"
   if [[ -f "$HOME/.codex/auth.json" ]]; then
-    warn "检测到历史 OAuth 缓存 (~/.codex/auth.json)，若登录反复跳转建议清理"
-    add_fix_hint "【清理旧缓存】若登录死循环或报错，先备份移除旧凭证再重登：mv ~/.codex/auth.json ~/.codex/auth.json.bak"
+    if [[ ! -s "$HOME/.codex/auth.json" ]]; then
+      warn "~/.codex/auth.json 为空文件（易导致登录死循环或 missing chatgpt_account_id）"
+      add_fix_hint "【清理损坏缓存】移除空 auth.json 后重登：mv ~/.codex/auth.json ~/.codex/auth.json.bak"
+    elif command -v python3 >/dev/null 2>&1 && ! python3 -c "import json,sys; json.load(open(sys.argv[1],'r',encoding='utf-8'))" "$HOME/.codex/auth.json" 2>/dev/null; then
+      fail "~/.codex/auth.json JSON 格式已损坏，将直接导致登录态无法写入"
+      add_fix_hint "【修复损坏 auth.json】立即备份移除损坏文件：mv ~/.codex/auth.json ~/.codex/auth.json.bak，再重新执行 codex login。"
+    elif ! grep -qE 'chatgpt_account_id|account_id|OPENAI_API_KEY' "$HOME/.codex/auth.json" 2>/dev/null; then
+      warn "~/.codex/auth.json 缺少 account_id 字段，若出现 missing chatgpt_account_id 或反复回跳建议清理重登"
+      add_fix_hint "【清理旧缓存】若登录死循环或报错，先备份移除旧凭证再重登：mv ~/.codex/auth.json ~/.codex/auth.json.bak"
+    else
+      warn "检测到历史 OAuth 缓存 (~/.codex/auth.json)，若登录反复跳转建议清理"
+      add_fix_hint "【清理旧缓存】若登录死循环或报错，先备份移除旧凭证再重登：mv ~/.codex/auth.json ~/.codex/auth.json.bak"
+    fi
   else
     ok "未发现残留的 ~/.codex/auth.json 缓存文件"
   fi
   if [[ -f "$HOME/.codex/config.toml" ]]; then
-    info "检测到自定义配置文件: ~/.codex/config.toml"
+    if grep -qE '^[[:space:]]*(base_url|env_key|model_provider)[[:space:]]*=' "$HOME/.codex/config.toml" 2>/dev/null; then
+      warn "~/.codex/config.toml 包含自定义 base_url / env_key / model_provider（使用 ChatGPT Plus 登录时请核对是否冲突）"
+      add_fix_hint "【核对 config.toml】若改回官方 ChatGPT Plus 账号登录，请检查并注释 ~/.codex/config.toml 中自定义的第三方 model_provider / base_url 段。"
+    else
+      ok "已检测到 ~/.codex/config.toml，未发现明显的自定义 API 覆盖冲突"
+    fi
   fi
 else
   ok "本地状态干净：~/.codex 目录尚未初始化，无历史缓存干扰"
 fi
 
 # ==============================================================================
-# [2/6] 代理与环境变量检查
+# [2/7] OAuth 本地回调端口 (localhost:1455) 占用检测
 # ==============================================================================
-section "2/6" "代理与环境变量检查"
+section "2/7" "OAuth 本地回调端口 (localhost:1455) 占用检测"
+
+PORT1455_INFO=""
+if command -v lsof >/dev/null 2>&1; then
+  PORT1455_INFO="$(lsof -nP -iTCP:1455 -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $1"(PID="$2")"}' | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+elif command -v ss >/dev/null 2>&1; then
+  PORT1455_INFO="$(ss -ltnp 'sport = :1455' 2>/dev/null | awk 'NR>1 {print $NF}' | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+elif command -v netstat >/dev/null 2>&1; then
+  PORT1455_INFO="$(netstat -ano 2>/dev/null | grep -E '[:.]1455[[:space:]]+.*LISTEN' | head -n 2 | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+fi
+
+if [[ -n "$PORT1455_INFO" ]]; then
+  warn "检测到本地端口 1455 已被占用：${PORT1455_INFO}，可能导致 codex login 回调失败或卡死"
+  add_fix_hint "【释放 1455 回调端口】先关闭占用 1455 端口的残留进程（例如 kill <PID>），再重新执行 codex login。"
+else
+  ok "本地回调端口 1455 空闲（OAuth 登录回调无端口冲突）"
+fi
+
+# ==============================================================================
+# [3/7] 代理与环境变量检查
+# ==============================================================================
+section "3/7" "代理与环境变量检查"
 
 PROXY_ACTIVE=false
 for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do
@@ -306,9 +343,9 @@ if [[ -n "${OPENAI_BASE_URL:-}" ]]; then
 fi
 
 # ==============================================================================
-# [3/6] 出口 IPv4、归属地与 ASN 风控评估
+# [4/7] 出口 IPv4、归属地与 ASN 风控评估
 # ==============================================================================
-section "3/6" "出口 IPv4、归属地与 ASN 风控评估"
+section "4/7" "出口 IPv4、归属地与 ASN 风控评估"
 
 OUT_IP=""
 OUT_COUNTRY=""
@@ -349,9 +386,9 @@ else
 fi
 
 # ==============================================================================
-# [4/6] IPv6 双栈泄漏检测
+# [5/7] IPv6 双栈泄漏检测
 # ==============================================================================
-section "4/6" "IPv6 双栈泄漏检测"
+section "5/7" "IPv6 双栈泄漏检测"
 
 IPV6_OUT="$(curl -6 -s --max-time 3 https://api64.ipify.org 2>/dev/null | tr -d '\r\n' || true)"
 
@@ -364,9 +401,9 @@ else
 fi
 
 # ==============================================================================
-# [5/6] OpenAI 边缘网关与路由一致性检测
+# [6/7] OpenAI 边缘网关与路由一致性检测
 # ==============================================================================
-section "5/6" "OpenAI 边缘网关与路由一致性检测"
+section "6/7" "OpenAI 边缘网关与路由一致性检测"
 
 CF_TRACE="$(curl -s --max-time 10 https://chatgpt.com/cdn-cgi/trace 2>/dev/null | tr -d '\r' || true)"
 if [[ -n "$CF_TRACE" ]]; then
@@ -406,9 +443,9 @@ else
 fi
 
 # ==============================================================================
-# [6/6] 系统时钟偏移检测（NTP / JWT）
+# [7/7] 系统时钟偏移检测（NTP / JWT）
 # ==============================================================================
-section "6/6" "系统时钟偏移检测（NTP / JWT 校验）"
+section "7/7" "系统时钟偏移检测（NTP / JWT 校验）"
 
 SERVER_DATE="$(curl -sI --max-time 8 https://api.openai.com 2>/dev/null \
   | grep -i '^date:' | head -n 1 | sed -E 's/^[Dd]ate:[[:space:]]*//' | tr -d '\r' || true)"

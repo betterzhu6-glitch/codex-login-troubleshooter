@@ -39,12 +39,15 @@ Codex CLI 默认采用 **OAuth 2.0 + PKCE** 交互式鉴权流程：本地 CLI �
 
 | 检测项 | 检测内容 | 异常时的典型后果 |
 | :--- | :--- | :--- |
-| **`[1/6]` CLI 与本地配置** | 检测 `codex` 可执行文件及 `~/.codex/auth.json` 缓存 | 旧会话残留导致 OAuth 登录死循环 |
-| **`[2/6]` 代理与环境变量** | 检查终端代理、`NO_PROXY` 回环白名单、Windows 系统代理（WinINET） | 浏览器登录成功但终端回调 `Connection Refused`，或终端绕过代理直连 |
-| **`[3/6]` 出口 IPv4 与 ASN** | 检测出口国家/地区、运营商 ASN 是否属于受限区或高密度机房段 | 触发 `403`、强制手机验证或短信被风控网关静默拦截 |
-| **`[4/6]` IPv6 双栈泄漏** | 探测是否存在未走代理的直连 IPv6 出口 | IPv4/IPv6 归属地冲突，引发地区异常漂移 |
-| **`[5/6]` OpenAI 边缘网关** | 实测 `chatgpt.com/cdn-cgi/trace` 与 `auth.openai.com` 连通性及路由一致性 | 代理分流规则不一致导致发码失败，或 IP 被 Cloudflare WAF 拦截（403） |
-| **`[6/6]` 系统时钟偏移** | 对比本机与 OpenAI 服务端 UTC 时间差（阈值 ≤ 30 秒） | OAuth `state` / JWT 校验失败，验证通过后仍无法写入登录态 |
+| **`[1/7]` CLI、`auth.json` 与 `config.toml`** | 检测 `codex` 版本、`auth.json` JSON 完整性及 `account_id`、`config.toml` 自定义覆盖 | 旧会话/损坏缓存导致登录死循环或 `missing chatgpt_account_id`，或覆盖项误走第三方 API |
+| **`[2/7]` 本地回调端口 `1455` 占用** | 检测 `localhost:1455` 是否被残留进程占用并输出 PID | 浏览器授权完成但 CLI 报 `Address already in use` 或回调卡死 |
+| **`[3/7]` 代理与环境变量** | 检查终端代理、`NO_PROXY` 回环白名单、Windows 系统代理（WinINET）与 `OPENAI_API_KEY` | 浏览器登录成功但终端回调 `Connection Refused`，或终端绕过代理直连 |
+| **`[4/7]` 出口 IPv4 与 ASN** | 检测出口国家/地区、运营商 ASN 是否属于受限区或高密度机房段 | 触发 `403`、强制手机验证或短信被风控网关静默拦截 |
+| **`[5/7]` IPv6 双栈泄漏** | 探测是否存在未走代理的直连 IPv6 出口 | IPv4/IPv6 归属地冲突，引发地区异常漂移 |
+| **`[6/7]` OpenAI 边缘网关** | 实测 `chatgpt.com/cdn-cgi/trace` 与 `auth.openai.com` 连通性及路由一致性 | 代理分流规则不一致导致发码失败，或 IP 被 Cloudflare WAF 拦截（403） |
+| **`[7/7]` 系统时钟偏移** | 对比本机与 OpenAI 服务端 UTC 时间差（阈值 ≤ 30 秒） | OAuth `state` / JWT 校验失败，验证通过后仍无法写入登录态 |
+
+![Codex CLI 7 项深度自检脱敏运行效果（-Redact）](assets/demo-terminal-redacted.svg)
 
 **结果判读与交互停留说明：**
 
@@ -185,10 +188,13 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 
 | 现象 / 报错信息 | 底层原因 | 对应处理策略 |
 | :--- | :--- | :--- |
-| `Phone number is not supported` | 运营商查询判定为 VoIP 虚拟号或黑名单号段 | 更换实体 MNO 独立号段，切勿用同一号码高频重试 |
-| 点击发送后一直收不到短信 | 当前出口 IP 已被限流（静默丢弃），或该号段被目标通道屏蔽 | 切换纯净出口 IP，等待 15 分钟后更换新号码重试 |
-| 浏览器登录成功，终端卡死或报 `Connection Refused` | 代理拦截了 `localhost` / `127.0.0.1` 回环地址 | 在代理规则中将 `localhost, 127.0.0.1, ::1` 加入直连白名单（`NO_PROXY`） |
-| `403 Forbidden` / `unsupported_country` | 终端未走代理，或 IPv6 流量绕过代理直连 | 参照第 2 节运行 `./scripts/check_env.sh` 排查路由并禁用 IPv6 泄漏 |
+| `This phone number is not supported` / `We couldn't verify your phone number` | 运营商查询（HLR）判定为 VoIP 虚拟号或黑名单公共号段 | 更换实体 MNO 独立非虚拟号段，切勿用同一号码高频重试 |
+| 点击发送后一直收不到短信 / `Something went wrong` | 当前出口 IP 已被限流（静默丢弃），或浏览器与终端路由分裂 | 切换纯净出口 IP，等待 15 分钟后更换新号码并在无痕窗口重试 |
+| `add-phone` 验证完成后仍反复循环回跳 | 浏览器与终端出口不一致，或系统时钟偏差导致 OAuth `state` 失效 | 运行 `./scripts/check_env.sh` 核对 `[6/7]` 路由一致性与 `[7/7]` NTP 时钟 |
+| `Port 1455 already in use` / 浏览器登录成功但终端卡死 `Connection Refused` | `localhost:1455` 端口被残留进程占用，或代理拦截了回环地址 | 运行自检脚本 `[2/7]` 查出 PID 并结束残留进程，同时将 `localhost,127.0.0.1,::1` 加入 `NO_PROXY` |
+| `missing chatgpt_account_id` / 登录死循环 | `~/.codex/auth.json` 凭证残缺或 JSON 损坏 | 按「方案 A」备份移走 `~/.codex/auth.json`，无痕窗口重新 `codex login` |
+| `403 Forbidden` / `unsupported_country` | 终端未走代理，或 IPv6 流量绕过代理直连 | 参照第 2 节运行自检脚本排查 `[4/7]`、`[5/7]` 并禁用 IPv6 直连泄漏 |
+| 已开通 ChatGPT Plus 仍报 `insufficient_quota` | 终端或 `config.toml` 残留 `OPENAI_API_KEY` 导致误走 API 计费 | 清理环境变量或注释 `config.toml` 自定义覆盖，详见配套 [计费与环境变量排坑仓](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh) |
 
 ---
 

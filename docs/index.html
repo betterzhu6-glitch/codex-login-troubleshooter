@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Codex CLI 登录与手机验证排错指南（localhost:1455 / 403 / add-phone 自检工具）</title>
+  <meta name="description" content="OpenAI Codex CLI 登录触发手机验证（add-phone）、localhost:1455 回调失败、token endpoint 403、fraud_guard、IPv6 泄漏与系统时钟偏移排查指南，附 Windows PowerShell 与 macOS/Linux/WSL2 零依赖 7 项自检脚本。" />
+  <meta name="keywords" content="Codex CLI 登录,Codex 手机验证,add-phone 报错,localhost:1455 ERR_CONNECTION_REFUSED,codex login device-auth,token endpoint 403,fraud_guard,OPENAI_API_KEY insufficient_quota,Codex 自检脚本" />
+  <link rel="canonical" href="https://betterzhu6-glitch.github.io/codex-login-troubleshooter/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Codex CLI 登录与手机验证排错指南 & 零依赖环境自检工具" />
+  <meta property="og:description" content="一键排查 Codex CLI 登录跳手机验证、1455 端口占用、代理分流、IPv6 泄漏、403 WAF 拦截与时钟偏移，支持 Windows / macOS / Linux / WSL2。" />
+  <meta property="og:url" content="https://betterzhu6-glitch.github.io/codex-login-troubleshooter/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/betterzhu6-glitch/codex-login-troubleshooter/main/assets/social-preview.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "为什么 Codex CLI 登录会强制跳手机验证（add-phone）或一直收不到短信？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "主要原因包括机房共享 IP/ASN 风控分过高、浏览器与终端代理分流（如 IPv4 走代理但 IPv6 直连）、系统时钟偏差超过 30 秒导致 JWT 失效，以及使用被运营商 HLR 查询拒收的 VoIP 或公共接码号段。建议先运行 check_env.ps1 或 check_env.sh 完成 7 项环境预检。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Codex CLI 浏览器登录成功但跳转 http://localhost:1455/auth/callback 报 ERR_CONNECTION_REFUSED 怎么办？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "常见于远程 SSH、Docker、WSL2 或代理未放行 localhost 回环地址。可改用 codex login --device-auth 设备码登录，或通过 ssh -L 1455:localhost:1455 转发端口，并在代理环境变量中配置 NO_PROXY=localhost,127.0.0.1,::1。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Codex CLI 报错 token endpoint returned status 403 或不想验证手机号怎么恢复使用？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "先确认终端已通过 TUN 模式或 HTTPS_PROXY 走纯净受支持地区出口；也可跳过交互式 OAuth 登录，通过 printenv OPENAI_API_KEY | codex login --with-api-key 直接使用 API Key 模式。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Windows Codex 桌面端提示 Unable to locate the Codex CLI binary 如何修复？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "在 PowerShell 中设置 CODEX_CLI_PATH 环境变量指向全局 npm 安装目录中的 codex.exe 绝对路径后重启客户端。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --green: #3fb950; --warn: #d29922; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 36px 20px 64px; }
+    .hero { background: linear-gradient(135deg, #161b22 0%, #111927 100%); border: 1px solid var(--border); border-radius: 14px; padding: 28px; margin-bottom: 24px; }
+    h1 { margin: 0 0 10px; font-size: 1.85rem; line-height: 1.3; }
+    h2 { margin-top: 32px; font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    h3 { margin-top: 22px; font-size: 1.08rem; color: var(--accent); }
+    p, li { color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.95rem; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .btn { display: inline-block; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.95rem; border: 1px solid var(--border); color: var(--text); background: #21262d; }
+    .btn.primary { background: #238636; border-color: #2ea043; color: #fff; }
+    .btn:hover { opacity: 0.92; }
+    pre { background: #0b0f14; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-size: 0.9rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #79c0ff; }
+    pre code { color: #e6edf3; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; background: var(--card); border-radius: 8px; overflow: hidden; }
+    th, td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; font-size: 0.92rem; }
+    th { background: #1c2128; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin: 16px 0; }
+    a { color: var(--accent); }
+    footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Codex CLI 登录与手机验证排错指南（2026 实测）</h1>
+      <p class="muted">面向开发者的 OpenAI Codex CLI 鉴权排障手册与零依赖 7 项环境预检脚本：覆盖 <code>add-phone</code> 手机验证、<code>localhost:1455</code> 回调失败、<code>403 Forbidden</code>、<code>fraud_guard</code>、IPv6 双栈泄漏、系统时钟偏移及 <code>--device-auth</code> / API Key 直连方案。</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases/latest">下载最新一键自检脚本（Win / Mac / Linux）</a>
+        <a class="btn" href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter">查看 GitHub 完整仓库</a>
+        <a class="btn" href="https://github.com/betterzhu6-glitch/ai-cli-env-doctor">三合一 AI CLI 体检工具（Codex / Claude / Gemini）</a>
+      </div>
+    </section>
+
+    <h2>一、为什么先做 7 项环境自检？</h2>
+    <p>多数 <code>codex login</code> 触发手机验证后反复收不到短信、提示号段不支持或验证完又掉线，根因是本地与出口环境处于高风控或路由分裂状态。脚本在发起登录前自动核对 7 项指标：</p>
+    <table>
+      <thead>
+        <tr><th>检查项</th><th>核心检测内容</th><th>异常典型后果</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>[1/7] CLI 与本地缓存</strong></td><td><code>codex</code> 版本、<code>auth.json</code> 完整性与 <code>config.toml</code> 覆盖</td><td>登录死循环、<code>missing chatgpt_account_id</code>、误走第三方 API</td></tr>
+        <tr><td><strong>[2/7] 1455 端口占用</strong></td><td>检测 <code>localhost:1455</code> 监听占用并输出 PID</td><td><code>Port 1455 already in use</code> / 回调卡死</td></tr>
+        <tr><td><strong>[3/7] 代理与环境变量</strong></td><td>Shell 代理、<code>NO_PROXY</code> 回环白名单、Windows WinINET 代理、<code>OPENAI_API_KEY</code></td><td>终端绕过代理报 403，或回调 <code>ERR_CONNECTION_REFUSED</code></td></tr>
+        <tr><td><strong>[4/7] 出口 IPv4 与 ASN</strong></td><td>国家/地区合规性与高密度机房 ASN 检测</td><td>触发强制手机验证、<code>unsupported_country</code> 或静默丢码</td></tr>
+        <tr><td><strong>[5/7] IPv6 双栈泄漏</strong></td><td>检测直连 IPv6 外泄</td><td>IPv4 与 IPv6 地区漂移触发二次风控</td></tr>
+        <tr><td><strong>[6/7] OpenAI 边缘路由</strong></td><td><code>chatgpt.com/cdn-cgi/trace</code> 与 <code>auth.openai.com</code> 连通一致性</td><td>跨国分流导致验证失败或 WAF 403</td></tr>
+        <tr><td><strong>[7/7] 系统时钟偏移</strong></td><td>对比本机与服务端 UTC 时间差（阈值 ≤ 30 秒）</td><td>OAuth <code>state</code> / JWT 校验失败无法保存登录态</td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、快速运行自检脚本</h2>
+    <h3>Windows（PowerShell 5.1 / 7+）</h3>
+    <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1
+# 截图或提 Issue 脱敏模式：
+powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact</code></pre>
+    <h3>macOS / Linux / WSL2</h3>
+    <pre><code>chmod +x scripts/check_env.sh
+./scripts/check_env.sh
+# 脱敏模式：
+./scripts/check_env.sh --redact</code></pre>
+
+    <h2>三、2026 高频精准报错 FAQ</h2>
+    <div class="card">
+      <h3>1. 跳转 http://localhost:1455/auth/callback 报 ERR_CONNECTION_REFUSED 或超时</h3>
+      <p>远程 SSH、Docker 或 WSL2 环境下，优先使用设备码登录绕过本地回调端口：</p>
+      <pre><code>codex login --device-auth</code></pre>
+      <p>或通过 SSH 转发端口：<code>ssh -L 1455:localhost:1455 user@your-remote-host</code>，并在本机设置 <code>NO_PROXY="localhost,127.0.0.1,::1"</code>。</p>
+    </div>
+    <div class="card">
+      <h3>2. 终端报错 token endpoint returned status 403 / unsupported_country</h3>
+      <p>确认终端流量与浏览器走同一受支持地区的纯净出口（开启代理 TUN 模式或导出 <code>HTTPS_PROXY</code>）。如需直接跳过网页登录恢复编码，可使用 API Key 模式：</p>
+      <pre><code>export OPENAI_API_KEY="sk-your-api-key-here"
+printenv OPENAI_API_KEY | codex login --with-api-key</code></pre>
+    </div>
+    <div class="card">
+      <h3>3. add-phone 提示 fraud_guard / This phone number is not supported / 收不到短信</h3>
+      <p>切忌在同一 IP 高频重试发送验证码。先通过自检脚本确认非高危共享机房 ASN、无 IPv6 泄漏且路由一致，再于无痕窗口改用独立非 VoIP 号段完成验证。</p>
+    </div>
+    <div class="card">
+      <h3>4. Windows Codex 桌面端报 Unable to locate the Codex CLI binary</h3>
+      <pre><code>$env:CODEX_CLI_PATH = "$env:APPDATA\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\codex\codex.exe"</code></pre>
+    </div>
+
+    <h2>四、相关开源工具与延伸文档</h2>
+    <ul>
+      <li><a href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter">codex-login-troubleshooter（GitHub 主仓库与完整文档）</a></li>
+      <li><a href="https://github.com/betterzhu6-glitch/ai-cli-env-doctor">ai-cli-env-doctor（Codex / Claude Code / Gemini CLI 三合一环境体检工具）</a></li>
+      <li><a href="https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh">codex-cli-setup-and-billing-guide-zh（Codex 订阅 / 点数 / API 计费与 insufficient_quota 排查）</a></li>
+      <li><a href="https://gptwelfare.com/guides/codex-recharge/">AI 福利站：Codex / GPT 完整图文指南</a></li>
+    </ul>
+
+    <footer>
+      MIT License · Maintained by <a href="https://github.com/betterzhu6-glitch">betterzhu6-glitch</a> · Last updated: 2026-12-21
+    </footer>
+  </main>
+</body>
+</html>

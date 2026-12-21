@@ -7,7 +7,7 @@
 
 > 一份面向开发者的 **Codex CLI 登录触发手机验证（Step-up Phone Verification）** 深度排查手册。涵盖 OAuth 2.0 回调链路分析、IP/ASN 风控评分机制、运营商号段识别原理（HLR / Line Type）以及免交互式登录的环境变量配置方案。
 >
-> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查](#4-常见报错速查表error-matrix) · [📖 Codex / GPT 充值与接码完整图文指南（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
+> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查与 FAQ](#4-常见报错速查表error-matrix) · [🌐 在线文档页（GitHub Pages）](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [📖 Codex / GPT 充值与接码完整图文指南（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
 
 ---
 
@@ -147,13 +147,21 @@ ls -la ~/.codex/ 2>/dev/null || echo "No ~/.codex directory found"
 
 ---
 
-### 方案 C：解耦交互式登录——改用 API Token 模式直连
+### 方案 C：解耦交互式登录——设备码授权（`--device-auth`）或 API Key 直连
 
-如果你只关心**立刻恢复 Codex 编码工作流**，不想在 ChatGPT 网页账号登录与手机验证上耗费时间，可以直接跳过 OAuth 交互登录，通过环境变量注入标准 API 凭证：
+如果你处于远程 SSH / WSL2 / 容器环境（无法回调 `localhost:1455`），可以先尝试官方设备码登录（需在 ChatGPT 网页设置 -> Security 中开启 Device Code Authorization）：
+
+```bash
+codex login --device-auth
+```
+
+如果你只关心**立刻恢复 Codex 编码工作流**，不想在 ChatGPT 网页账号登录与手机验证上耗费时间，可以直接跳过 OAuth 交互登录，通过环境变量或管道命令注入标准 API 凭证：
 
 ```bash
 # macOS / Linux (临时生效，可写入 ~/.zshrc 或 ~/.bashrc)
 export OPENAI_API_KEY="sk-your-api-key-here"
+# 或通过管道直接完成 API Key 登录：
+printenv OPENAI_API_KEY | codex login --with-api-key
 # 如使用自定义兼容网关，取消下方注释并填入对应 Endpoint
 # export OPENAI_BASE_URL="https://your-endpoint/v1"
 ```
@@ -193,8 +201,42 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 | `add-phone` 验证完成后仍反复循环回跳 | 浏览器与终端出口不一致，或系统时钟偏差导致 OAuth `state` 失效 | 运行 `./scripts/check_env.sh` 核对 `[6/7]` 路由一致性与 `[7/7]` NTP 时钟 |
 | `Port 1455 already in use` / 浏览器登录成功但终端卡死 `Connection Refused` | `localhost:1455` 端口被残留进程占用，或代理拦截了回环地址 | 运行自检脚本 `[2/7]` 查出 PID 并结束残留进程，同时将 `localhost,127.0.0.1,::1` 加入 `NO_PROXY` |
 | `missing chatgpt_account_id` / 登录死循环 | `~/.codex/auth.json` 凭证残缺或 JSON 损坏 | 按「方案 A」备份移走 `~/.codex/auth.json`，无痕窗口重新 `codex login` |
-| `403 Forbidden` / `unsupported_country` | 终端未走代理，或 IPv6 流量绕过代理直连 | 参照第 2 节运行自检脚本排查 `[4/7]`、`[5/7]` 并禁用 IPv6 直连泄漏 |
+| `403 Forbidden` / `token endpoint returned status 403` / `unsupported_country` | 终端未走代理、代理 IP 被 WAF 拦截，或 IPv6 流量绕过代理直连 | 参照第 2 节运行自检脚本排查 `[4/7]`、`[5/7]`，关闭 IPv6 直连或切换 `--device-auth` / API Key 模式 |
+| `fraud_guard` / HTTP `400` / `This phone number is already in use` | 触发 OpenAI 防滥用策略，或该号段近期被绑定过 | 更换纯净非机房住宅 IP，等待冷却期后换用未滥用独立号段在无痕窗口重试 |
+| `Unable to locate the Codex CLI binary`（Windows 桌面端） | Codex Desktop 找不到全局 npm 安装的 `codex.exe` 路径 | 设置 `$env:CODEX_CLI_PATH` 显式指向 `codex.exe` 绝对路径（见下方 FAQ Q4） |
 | 已开通 ChatGPT Plus 仍报 `insufficient_quota` | 终端或 `config.toml` 残留 `OPENAI_API_KEY` 导致误走 API 计费 | 清理环境变量或注释 `config.toml` 自定义覆盖，详见配套 [计费与环境变量排坑仓](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh) |
+
+### 高频报错逐项 FAQ（2026 实测长尾问题）
+
+#### Q1：浏览器登录成功，跳转 `http://localhost:1455/auth/callback` 报 `ERR_CONNECTION_REFUSED` 或超时怎么办？
+
+常见于 **远程 SSH 服务器、Docker 容器、WSL2 跨网络命名空间** 或代理未放行回环地址：
+1. **优先改用设备码登录（免本地回调端口）**：运行 `codex login --device-auth`，在任意浏览器打开提示地址输入一次性代码即可。
+2. **SSH 端口转发**：若必须在远端主机完成标准 OAuth 登录，先在本地建立端口映射再执行 `codex login`：
+   ```bash
+   ssh -L 1455:localhost:1455 user@your-remote-host
+   ```
+3. **本机端口占用与代理白名单**：运行本仓库自检脚本核对 `[2/7]`（结束占用 `1455` 端口的残留进程）与 `[3/7]`（确保 `NO_PROXY="localhost,127.0.0.1,::1"`）。
+4. **多设备迁移 `auth.json`**：若已在另一台正常机器登录成功，可直接将 `~/.codex/auth.json` 安全同步到目标机器相同路径（请勿公开分享该文件）。
+
+#### Q2：终端报 `token endpoint returned status 403` 或登录一直卡死怎么办？
+
+说明终端发起的 Token 换取请求被 Cloudflare WAF 拦截或走了国内直连：
+- Windows 用户常见原因是只开了系统代理（WinINET）而终端未继承，开启代理客户端 **TUN 模式** 或显式设置 `$env:HTTPS_PROXY` 即可。
+- 若更换节点后仍报 403，可用 `printenv OPENAI_API_KEY | codex login --with-api-key` 直接切换 API Key 模式恢复工作流。
+
+#### Q3：`add-phone` 提示 `fraud_guard`、`This phone number is not supported` 或 `already in use` 怎么办？
+
+- **不要在同一 IP 下反复点发送验证码**：高频重试会触发静默限流（前端无报错但永远收不到短信）。
+- 先运行 `./scripts/check_env.sh` 或 `.\scripts\check_env.ps1` 确认 `[4/7]` 非高危共享机房 ASN、`[5/7]` 无 IPv6 泄漏、`[6/7]` 无跨国路由分流，再使用 Chrome/Edge 无痕窗口与独立非 VoIP 号段完成一次验证。
+
+#### Q4：Windows Codex 桌面端报 `Unable to locate the Codex CLI binary` 怎么解决？
+
+桌面端未能自动定位 npm 全局目录中的原生二进制文件，在 PowerShell 中指定路径（按实际用户名替换 `<YourUser>`）：
+
+```powershell
+$env:CODEX_CLI_PATH = "$env:APPDATA\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\codex\codex.exe"
+```
 
 ---
 
@@ -219,6 +261,7 @@ codex --version && echo "API Key length: ${#OPENAI_API_KEY}"
 - **Codex 免费福利与短信接码实操**：[Codex 福利教程与短信接码指南（AI 福利站）](https://gptwelfare.com/guides/codex-welfare-sms-guide/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-sms)
 - **OpenAI / Codex / Google 通用接码排查**：[手机短信接码避坑指南（AI 福利站）](https://gptwelfare.com/guides/sms-verification-guide/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-sms-guide)
 - **Codex 入门与选购指南**：[Codex 入门教程（GoodShopit）](https://goodshopit.online/blog/codex-getting-started?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-started) ｜ [GPT 充值方式与商品区别（GoodShopit）](https://goodshopit.online/blog/gpt-recharge-options?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-gpt-options)
+- **三合一 AI CLI 环境体检工具（Codex / Claude Code / Gemini CLI）**：[betterzhu6-glitch/ai-cli-env-doctor](https://github.com/betterzhu6-glitch/ai-cli-env-doctor)
 - **环境变量冲突与计费速查脚本**：[betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh)
 
 ---

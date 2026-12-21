@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://betterzhu6-glitch.github.io/codex-login-troubleshooter/sitemap.xml

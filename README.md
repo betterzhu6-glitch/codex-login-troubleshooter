@@ -7,7 +7,7 @@
 
 > 一份面向开发者的 **Codex CLI 登录触发手机验证（Step-up Phone Verification）** 深度排查手册。涵盖 OAuth 2.0 回调链路分析、IP/ASN 风控评分机制、运营商号段识别原理（HLR / Line Type）以及免交互式登录的环境变量配置方案。
 >
-> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查与 FAQ](#4-常见报错速查表error-matrix) · [🌐 在线文档页（GitHub Pages）](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [📖 Codex / GPT 充值与接码完整图文指南（AI 福利站）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
+> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查与 FAQ](#4-常见报错速查表error-matrix) · [🌐 在线文档页（GitHub Pages）](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [📖 Codex 怎么充值（2026 完整教程）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [💳 GPT 怎么充值避坑](https://gptwelfare.com/guides/gpt-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-gpt-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
 
 ---
 
@@ -263,6 +263,7 @@ $env:CODEX_CLI_PATH = "$env:APPDATA\npm\node_modules\@openai\codex\node_modules\
 - **Codex 入门与选购指南**：[Codex 入门教程（GoodShopit）](https://goodshopit.online/blog/codex-getting-started?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-codex-started) ｜ [GPT 充值方式与商品区别（GoodShopit）](https://goodshopit.online/blog/gpt-recharge-options?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=footer-gpt-options)
 - **三合一 AI CLI 环境体检工具（Codex / Claude Code / Gemini CLI）**：[betterzhu6-glitch/ai-cli-env-doctor](https://github.com/betterzhu6-glitch/ai-cli-env-doctor)
 - **环境变量冲突与计费速查脚本**：[betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh](https://github.com/betterzhu6-glitch/codex-cli-setup-and-billing-guide-zh)
+- **社区实操图文专栏（知乎 / 腾讯云 / CSDN / 掘金）**：[知乎：2026 国内 GPT 怎么充值不踩坑](https://zhuanlan.zhihu.com/p/2119950981580571862) ｜ [知乎：Plus 与 Codex 计费拆解](https://zhuanlan.zhihu.com/p/2117437100450752411) ｜ [知乎问答：Codex 充值排坑](https://www.zhihu.com/question/2031458671385911868/answer/2118003820424848695) ｜ [腾讯云：Codex 过手机验证排查](https://cloud.tencent.com/developer/article/2815782) ｜ [腾讯云：GPT 充值与拒付排查](https://cloud.tencent.com/developer/article/2821724) ｜ [CSDN：AI CLI 401/403/429 排错全指南](https://blog.csdn.net/qq_60901210/article/details/173005885) ｜ [掘金：Codex 计费实测](https://juejin.cn/post/7720539940791320614)
 
 ---
 

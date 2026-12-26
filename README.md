@@ -7,7 +7,7 @@
 
 > 一份面向开发者的 **Codex CLI 登录触发手机验证（Step-up Phone Verification）** 深度排查手册。涵盖 OAuth 2.0 回调链路分析、IP/ASN 风控评分机制、运营商号段识别原理（HLR / Line Type）以及免交互式登录的环境变量配置方案。
 >
-> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查与 FAQ](#4-常见报错速查表error-matrix) · [🌐 在线文档页（GitHub Pages）](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [📖 Codex 怎么充值（2026 完整教程）](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [💳 GPT 怎么充值避坑](https://gptwelfare.com/guides/gpt-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-gpt-guide) · [🧭 实测接码与 Plus / API 配套入口](#5-附录实测工具与扩展资源)
+> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查](#4-常见报错速查表error-matrix) · [🌐 在线文档页](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [🚨 Tibo 官方重置实时查询](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/tibo-reset/) · [💰 Codex 全 6 档比价](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/codex-recharge/) · [⏱️ 5h/周额度倒计时](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/quota-checker/) · [🛠️ 报错排障树](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/troubleshooting/) · [📖 Codex 充值教程](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 配套入口](#5-附录实测工具与扩展资源)
 
 ---
 

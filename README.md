@@ -7,7 +7,7 @@
 
 > 一份面向开发者的 **Codex CLI 登录触发手机验证（Step-up Phone Verification）** 深度排查手册。涵盖 OAuth 2.0 回调链路分析、IP/ASN 风控评分机制、运营商号段识别原理（HLR / Line Type）以及免交互式登录的环境变量配置方案。
 >
-> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查](#4-常见报错速查表error-matrix) · [🌐 在线文档页](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [🚨 Tibo 官方重置实时查询](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/tibo-reset/) · [💰 Codex 全 6 档比价](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/codex-recharge/) · [⏱️ 5h/周额度倒计时](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/quota-checker/) · [🛠️ 报错排障树](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/troubleshooting/) · [📖 Codex 充值教程](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 配套入口](#5-附录实测工具与扩展资源)
+> **快速导航**：[⚡ 一键环境自检脚本](#2-一键环境自检pre-flight-diagnostics) · [🔧 常见报错速查](#4-常见报错速查表error-matrix) · [🌐 在线文档页](https://betterzhu6-glitch.github.io/codex-login-troubleshooter/) · [📱 单次接码·渠道2](https://goodshopit.online/products/codex-phone-once-channel-2?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-sms-ch2) · [🔒 30天保号](https://goodshopit.online/products/goodshop-openai-pingme-30d?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-sms-30d) · [💰 Codex 全 6 档比价](https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/codex-recharge/) · [💳 Plus 本人直充](https://goodshopit.online/products/goodshop-gpt-plus-direct?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-gpt-plus) · [📖 Codex 充值教程](https://gptwelfare.com/guides/codex-recharge/?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=top-nav-codex-guide) · [🧭 开源总站](https://betterzhu6-glitch.github.io/)
 
 ---
 
@@ -142,8 +142,8 @@ ls -la ~/.codex/ 2>/dev/null || echo "No ~/.codex directory found"
 1. **拒绝 VoIP 与公共号池**：OpenAI 底层接入了运营商实时号段查询（Carrier Lookup），绝大多数免费接码网站和 VoIP 号码会被直接拦截并提示 `This phone number is not supported`。
 2. **区号与出口 IP 尽量匹配**：优先选择与当前稳定出口 IP 所在地区一致（或同属主流支持区）的独立号码，降低二次风控概率。
 3. **根据使用周期选择号码形态**：
-   * **单次过验**：仅需完成首次账号激活或单次风控解锁，选择支持**未收码自动换号**的一次性独立通道。
-   * **长期/高频切换设备**：若后续可能触发二次短信校验，建议选用 **30 天独享保留号码**，避免号码回收后无法复收验证码。
+   * **单次过验**：仅需完成首次账号激活或单次风控解锁，选择支持**未收码自动换号**的一次性独立通道 → [核对 Codex 单次接码·渠道2（实时库存）](https://goodshopit.online/products/codex-phone-once-channel-2?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=planb-sms-ch2)。
+   * **长期/高频切换设备**：若后续可能触发二次短信校验，建议选用 **30 天独享保留号码**，避免号码回收后无法复收验证码 → [核对 30 天独享保号（2条短信）](https://goodshopit.online/products/goodshop-openai-pingme-30d?utm_source=github&utm_medium=readme&utm_campaign=codex-login-troubleshooter&utm_content=planb-sms-30d)。
 
 ---
 

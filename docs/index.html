@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Codex CLI 登录与手机验证排错指南（localhost:1455 / 403 / add-phone 自检工具）</title>
-  <meta name="description" content="OpenAI Codex CLI 登录触发手机验证（add-phone）、localhost:1455 回调失败、token endpoint 403、fraud_guard、IPv6 泄漏与系统时钟偏移排查指南，附 Windows PowerShell 与 macOS/Linux/WSL2 零依赖 7 项自检脚本。" />
+  <title>Codex / GPT 怎么接短信验证？2027 add-phone 排错与 7 项环境自检工具</title>
+  <meta name="description" content="2027 OpenAI Codex / GPT 登录触发手机短信验证（add-phone）、not supported、localhost:1455 回调失败、403 与 IPv6 泄漏排查指南，附 Windows / macOS / Linux 零依赖 7 项环境自检脚本与合规号段选型参考。" />
   <meta name="keywords" content="Codex CLI 登录,Codex 手机验证,add-phone 报错,localhost:1455 ERR_CONNECTION_REFUSED,codex login device-auth,token endpoint 403,fraud_guard,OPENAI_API_KEY insufficient_quota,Codex 自检脚本" />
   <link rel="canonical" href="https://betterzhu6-glitch.github.io/codex-login-troubleshooter/" />
   <meta name="google-site-verification" content="hOCCtfC61TO5VPSQPg907RSy1fXe-EvYHiRVVZYmyj8" />
@@ -83,18 +83,16 @@
 <body>
   <main class="wrap">
     <section class="hero">
-      <h1>Codex CLI 登录与手机验证排错指南（2026 实测）</h1>
+      <h1>Codex / GPT 怎么接短信验证？2027 add-phone 排错与 7 项环境自检工具</h1>
       <p class="muted">面向开发者的 OpenAI Codex CLI 鉴权排障手册与零依赖 7 项环境预检脚本：覆盖 <code>add-phone</code> 手机验证、<code>localhost:1455</code> 回调失败、<code>403 Forbidden</code>、<code>fraud_guard</code>、IPv6 双栈泄漏、系统时钟偏移及 <code>--device-auth</code> / API Key 直连方案。</p>
       <div class="btns">
         <a class="btn primary" href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter/releases/latest">下载最新一键自检脚本（Win / Mac / Linux）</a>
-        <a class="btn" href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter">查看 GitHub 完整仓库</a>
-        <a class="btn" href="https://gptwelfare.com/guides/codex-recharge/?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-codex-recharge">Codex 怎么充值（2026 完整教程）</a>
-        <a class="btn" href="https://gptwelfare.com/guides/gpt-recharge/?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-gpt-recharge">GPT 怎么充值避坑指南</a>
-        <a class="btn" href="https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/tibo-reset/">🚨 Tibo 官方重置实时查询</a>
+        <a class="btn" href="https://goodshopit.online/products/codex-phone-once-channel-2?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-sms-ch2">📱 核对 Codex 单次接码·渠道2</a>
+        <a class="btn" href="https://goodshopit.online/products/goodshop-openai-pingme-30d?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-sms-30d">🔒 30 天独享保号（2条短信）</a>
+        <a class="btn" href="https://gptwelfare.com/guides/codex-welfare-sms-guide/?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-codex-sms">📖 2027 手机验证避坑教程</a>
+        <a class="btn" href="https://gptwelfare.com/guides/codex-recharge/?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=hero-codex-recharge">💳 Codex 怎么充值（2027）</a>
         <a class="btn" href="https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/codex-recharge/">💰 Codex 全 6 档点数比价</a>
-        <a class="btn" href="https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/quota-checker/">⏱️ 5h/周额度重置倒计时</a>
-        <a class="btn" href="https://betterzhu6-glitch.github.io/codex-cli-setup-and-billing-guide-zh/troubleshooting/">🛠️ Codex 报错排障树</a>
-        <a class="btn" href="https://github.com/betterzhu6-glitch/ai-cli-env-doctor">三合一 AI CLI 体检工具</a>
+        <a class="btn" href="https://github.com/betterzhu6-glitch/codex-login-troubleshooter">查看 GitHub 完整仓库</a>
       </div>
     </section>
 
@@ -126,7 +124,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check_env.ps1 -Redact</code><
 # 脱敏模式：
 ./scripts/check_env.sh --redact</code></pre>
 
-    <h2>三、2026 高频精准报错 FAQ</h2>
+    <h2>三、2027 高频精准报错 FAQ</h2>
     <div class="card">
       <h3>1. 跳转 http://localhost:1455/auth/callback 报 ERR_CONNECTION_REFUSED 或超时</h3>
       <p>远程 SSH、Docker 或 WSL2 环境下，优先使用设备码登录绕过本地回调端口：</p>
@@ -141,7 +139,7 @@ printenv OPENAI_API_KEY | codex login --with-api-key</code></pre>
     </div>
     <div class="card">
       <h3>3. add-phone 提示 fraud_guard / This phone number is not supported / 收不到短信</h3>
-      <p>切忌在同一 IP 高频重试发送验证码。先通过自检脚本确认非高危共享机房 ASN、无 IPv6 泄漏且路由一致，再于无痕窗口改用独立非 VoIP 号段完成验证。</p>
+      <p>切忌在同一 IP 高频重试发送验证码。先通过自检脚本确认非高危共享机房 ASN、无 IPv6 泄漏且路由一致，再于无痕窗口改用独立非 VoIP 号段完成验证。环境自检全绿后如缺少海外实体卡，可按需核对实测非虚拟号通道（实时库存与售后说明以商品页为准）：<a href="https://goodshopit.online/products/codex-phone-once-channel-2?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=faq-sms-ch2">Codex 单次接码·渠道2</a>（首次过验）或 <a href="https://goodshopit.online/products/goodshop-openai-pingme-30d?utm_source=github&amp;utm_medium=gh_pages&amp;utm_campaign=codex-login-troubleshooter&amp;utm_content=faq-sms-30d">30 天独享保号（2条短信）</a>。</p>
     </div>
     <div class="card">
       <h3>4. Windows Codex 桌面端报 Unable to locate the Codex CLI binary</h3>
@@ -159,7 +157,7 @@ printenv OPENAI_API_KEY | codex login --with-api-key</code></pre>
     </ul>
 
     <footer>
-      MIT License · Maintained by <a href="https://github.com/betterzhu6-glitch">betterzhu6-glitch</a> · Last updated: 2026-12-26
+      MIT License · Maintained by <a href="https://github.com/betterzhu6-glitch">betterzhu6-glitch</a> · <a href="https://betterzhu6-glitch.github.io/">开源工具总站</a> · Last updated: 2026-12-31
     </footer>
   </main>
 </body>
